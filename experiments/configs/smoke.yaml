@@ -1,0 +1,35 @@
+# Smoke test: checks in a few seconds that streams, triggers, runner and every model variant
+# fit together. Not for results.
+#
+#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/smoke.yaml
+#
+# Until WS-A delivers R0-R4, add:  --variants baseline
+
+name: smoke
+scaling: global          # open decision (CLAUDE.md section 6): global | warmup
+n: 1000
+seeds: [1]
+streams: [sea_abrupt]    # drift at t = 500
+
+arms:
+  - {variants: [baseline], triggers: [none]}
+  - {variants: [R0, R1, R2, R3, R4], triggers: [adwin]}
+  - {variants: [R1, R2, R3, R4], triggers: [oracle, random]}
+
+measure_memory: true     # also exercises the tracemalloc pass
+random_trigger_seed_offset: 1000
+
+stream_params: {}
+trigger_params:
+  adwin: {delta: 0.002}
+  oracle: {delay: 0}
+
+# Passed as-is to make_model(variant, ..., params). The key names of R1-R4 are placeholders
+# with the defaults of docs/TASKS.md; they must be agreed with WS-A before integration.
+model_params:
+  baseline: {}
+  R0: {}
+  R1: {grace_period: 500}
+  R2: {prune_window: 500, grace_period: 500}
+  R3: {recalibration_buffer: 200}
+  R4: {keep_k: 2, support_decay: 0.99}
