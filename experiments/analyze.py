@@ -1,0 +1,196 @@
+"""Run the whole analysis over finished runs (WS-C).
+
+    .\\.venv\\Scripts\\python.exe -m experiments.analyze --runs results/runs --out results
+
+Reads every run folder under --runs and writes, under --out:
+
+  tables/metrics_per_run.csv         one row per run, every metric (metrics.run_summary)
+  tables/drift_metrics.csv           one row per run and drift: drop, recovery time, flags
+  tables/alarm_metrics.csv           one row per run and alarm: false?, delay, churn, cost
+  tables/friedman_within_streams.csv Friedman test + average ranks, per stream and metric
+  tables/wilcoxon_vs_control.csv     Wilcoxon + Holm + Cliff's delta against the control
+  tables/friedman_across_streams.csv Friedman over the stream means + ranks + CD, per metric
+  tables/*.tex                       LaTeX (booktabs) tables for the paper
+  figures/*.pdf                      accuracy around the drift, number of rules, churn,
+                                     recovery box plots (per stream), critical-difference diagram
+
+The CSV files contain ALL runs. The comparisons between variants (statistics, LaTeX tables,
+figures) use one trigger only (--trigger, default adwin) plus the baseline, because mixing
+triggers would compare different experiments.
+
+Existing outputs are never replaced unless --force is given.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+from src.analysis import metrics as m
+from src.analysis import plots, stats, tables
+
+# Metrics that are compared between variants: (column of metrics_per_run, higher is better?,
+# decimals in the LaTeX table, caption).
+COMPARED = [
+    ("accuracy", True, 3, "Prequential accuracy (mean $\\pm$ std over seeds)."),
+    ("mean_recovery_time", False, 0,
+     "Recovery time in samples (mean $\\pm$ std over seeds; censored runs enter as lower bounds)."),
+    ("mean_drop", False, 3, "Accuracy drop after the drift (mean $\\pm$ std over seeds)."),
+    ("mean_churn_after_alarm", False, 2,
+     "Rules created plus removed after an alarm (mean $\\pm$ std over seeds)."),
+    ("mean_false_alarm_delta", True, 3,
+     "Accuracy change after a false alarm (mean $\\pm$ std over seeds)."),
+    ("us_per_sample", False, 1, "Runtime per sample in microseconds (mean $\\pm$ std over seeds)."),
+]
+
+
+def _existing_outputs(out: Path) -> list[Path]:
+    found = []
+    for sub in ("tables", "figures"):
+        if (out / sub).is_dir():
+            found += [p for p in (out / sub).iterdir() if p.is_file() and p.name != ".gitkeep"]
+    return found
+
+
+def _write_csv(df: pd.DataFrame, path: Path, written: list[Path]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(path, index=False)
+    written.append(path)
+
+
+def analyze(runs_dir: Path, out: Path, trigger: str = "adwin", control: str = stats.CONTROL,
+            W: int = m.W_DEFAULT, H: int = m.H_DEFAULT, Hc: int = m.HC_DEFAULT,
+            force: bool = False, skip_incomplete: bool = False) -> list[Path]:
+    """Do everything described in the module docstring; return the list of files written."""
+    runs_dir, out = Path(runs_dir), Path(out)
+    existing = _existing_outputs(out)
+    if existing and not force:
+        raise FileExistsError(
+            f"{len(existing)} analysis output(s) already exist under {out} "
+            f"(e.g. {existing[0].name}); pass --force to replace them")
+
+    written: list[Path] = []
+    tdir, fdir = out / "tables", out / "figures"
+
+    # ---- 1. load and compute the per-run metrics -------------------------------------------
+    print(f"[analyze] loading runs from {runs_dir} ...")
+    runs = m.load_runs(runs_dir, skip_incomplete=skip_incomplete)
+    print(f"[analyze] {len(runs)} runs; computing metrics (W={W}, H={H}, Hc={Hc}) ...")
+    summary = m.summarize_runs(runs, W=W, H=H, Hc=Hc)
+    drifts = pd.concat([m.drift_table(r, W, H) for r in runs], ignore_index=True)
+    alarms = pd.concat([m.alarm_table(r, W, Hc) for r in runs], ignore_index=True)
+    _write_csv(summary, tdir / "metrics_per_run.csv", written)
+    _write_csv(drifts, tdir / "drift_metrics.csv", written)
+    _write_csv(alarms, tdir / "alarm_metrics.csv", written)
+
+    # ---- 2. the comparison set: one trigger + the baseline ---------------------------------
+    def in_set(variant: str, trig: str) -> bool:
+        return trig == trigger or variant == "baseline"
+
+    sel_runs = [r for r in runs if in_set(r.variant, r.trigger)]
+    if not any(r.trigger == trigger for r in sel_runs):
+        raise ValueError(f"no runs with trigger '{trigger}' in {runs_dir}; "
+                         f"triggers found: {sorted({r.trigger for r in runs})}")
+    keep = [in_set(v, t) for v, t in zip(summary["variant"], summary["trigger"])]
+    sel = summary[keep]
+    sel_drifts = drifts[[in_set(v, t) for v, t in zip(drifts["variant"], drifts["trigger"])]]
+    streams = sorted(sel["stream"].unique())
+
+    # ---- 3. LaTeX tables of means ----------------------------------------------------------
+    for metric, higher, decimals, caption in COMPARED:
+        text = tables.metric_table(sel, metric, caption, f"tab:{metric}", decimals, higher)
+        written.append(tables.write_table(text, tdir / f"{metric}.tex", force))
+
+    # ---- 4. statistics ---------------------------------------------------------------------
+    # The baseline is left out of the tests: it is the same model as R0 (identical accuracy)
+    # and it has no event-based metrics.
+    tested = sel[sel["variant"] != "baseline"]
+    with_control = [s for s in streams
+                    if control in set(tested.loc[tested["stream"] == s, "variant"])
+                    and tested.loc[tested["stream"] == s, "variant"].nunique() >= 2]
+    skipped = sorted(set(streams) - set(with_control))
+    if skipped:
+        print(f"[analyze] no tests against '{control}' for {skipped}: they need runs of "
+              f"'{control}' and of at least one other variant")
+    friedman_all, pairwise_all, across_rows = [], [], []
+    for metric, higher, decimals, _ in COMPARED:
+        if with_control:
+            fr, pw = stats.compare_within_streams(tested, metric, higher, control,
+                                                  streams=with_control)
+            friedman_all.append(fr)
+            pairwise_all.append(pw)
+        # Across streams: only the variants that exist, and only streams that have them all.
+        matrix = stats.stream_matrix(tested, metric)
+        if matrix.shape[0] >= 2 and matrix.shape[1] >= 3:
+            res = stats.compare_across_streams(tested[tested["stream"].isin(matrix.index)],
+                                               metric, higher)
+            row = {"metric": metric, "n_streams": len(matrix), **res["friedman"],
+                   "cd": res["cd"]}
+            row.update({f"rank_{v}": float(r) for v, r in res["ranks"].items()})
+            across_rows.append(row)
+            if metric == "accuracy":
+                written.append(plots.plot_cd_diagram(res["ranks"], res["nemenyi"],
+                                                     fdir / "cd_accuracy.pdf", force))
+        else:
+            print(f"[analyze] across-stream test skipped for {metric}: needs >= 2 streams with "
+                  f">= 3 variants, found {matrix.shape[0]} stream(s) x {matrix.shape[1]} variant(s)")
+    if friedman_all:
+        _write_csv(pd.concat(friedman_all, ignore_index=True),
+                   tdir / "friedman_within_streams.csv", written)
+        pairwise = pd.concat(pairwise_all, ignore_index=True)
+        _write_csv(pairwise, tdir / "wilcoxon_vs_control.csv", written)
+        rec = pairwise[pairwise["metric"] == "mean_recovery_time"]
+        if len(rec):
+            text = tables.pairwise_table(
+                rec, f"Recovery time: Wilcoxon signed-rank test against {control} "
+                     f"(Holm-corrected).", "tab:wilcoxon_recovery", decimals=0)
+            written.append(tables.write_table(text, tdir / "wilcoxon_recovery.tex", force))
+    if across_rows:
+        _write_csv(pd.DataFrame(across_rows), tdir / "friedman_across_streams.csv", written)
+
+    # ---- 5. figures per stream -------------------------------------------------------------
+    for stream in streams:
+        print(f"[analyze] figures for {stream} ...")
+        written.append(plots.plot_accuracy_around_drift(
+            sel_runs, stream, fdir / f"accuracy_{stream}.pdf", W=W, force=force))
+        written.append(plots.plot_n_rules(sel_runs, stream, fdir / f"n_rules_{stream}.pdf",
+                                          force=force))
+        of_stream = sel[sel["stream"] == stream]
+        if of_stream["mean_churn_after_alarm"].notna().any():
+            written.append(plots.plot_churn(sel, stream, fdir / f"churn_{stream}.pdf",
+                                            force=force))
+        if sel_drifts.loc[sel_drifts["stream"] == stream, "recovery_time"].notna().any():
+            written.append(plots.plot_recovery_boxplot(
+                sel_drifts, stream, fdir / f"recovery_{stream}.pdf", force=force))
+
+    print(f"[analyze] done: {len(written)} files written under {out}")
+    return written
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Metrics, statistics, figures and tables.")
+    parser.add_argument("--runs", type=Path, default=Path("results/runs"),
+                        help="folder with one sub-folder per run (default: results/runs)")
+    parser.add_argument("--out", type=Path, default=Path("results"),
+                        help="outputs go to <out>/tables and <out>/figures (default: results)")
+    parser.add_argument("--trigger", default="adwin",
+                        help="trigger whose runs are compared between variants (default: adwin)")
+    parser.add_argument("--control", default=stats.CONTROL,
+                        help="variant the others are tested against (default: R0)")
+    parser.add_argument("--W", type=int, default=m.W_DEFAULT, help="window length")
+    parser.add_argument("--H", type=int, default=m.H_DEFAULT, help="horizon for the drop")
+    parser.add_argument("--Hc", type=int, default=m.HC_DEFAULT, help="horizon after an alarm")
+    parser.add_argument("--force", action="store_true", help="replace existing outputs")
+    parser.add_argument("--skip-incomplete", action="store_true",
+                        help="skip run folders without summary.json instead of failing")
+    args = parser.parse_args(argv)
+    analyze(args.runs, args.out, args.trigger, args.control, args.W, args.H, args.Hc,
+            args.force, args.skip_incomplete)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

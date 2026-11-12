@@ -6,3 +6,6 @@ This feeds the mandatory AI-use statement.
 - 2026-11-12 · Step 0 (Pedro) · Claude Code created the repository structure, copied the three
   upstream baseline files unchanged, wrote `src/contracts.py`, `BaselineAdapter`, `make_model()`
   (baseline only), the requirements files and the baseline equivalence test.
+- 2026-11-12 · WS-C (Person C) · Claude Code wrote the fake-run generator with hand-computed
+  expected values, `src/analysis/{metrics,stats,plots,tables}.py`, `experiments/analyze.py` and
+  their tests; metric definitions and edge cases were proposed by Claude Code and approved by C.
