@@ -1,0 +1,16 @@
+# Direct dependencies. Exact environment: requirements-lock.txt (pip freeze, reference machine).
+# Python 3.11.
+
+# --- from upstream UnimNeuron-EvolvingNF requirements.txt ---
+numpy==2.2.6
+matplotlib
+tqdm
+river==0.26.1
+evolvingfuzzysystems==0.1.5
+scipy
+scikit-posthocs
+
+# --- added for this project ---
+pytest
+pandas
+pyyaml
