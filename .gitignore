@@ -3,3 +3,5 @@ __pycache__/
 .idea/
 results/runs/
 *.pyc
+
+.claude/settings.local.json
