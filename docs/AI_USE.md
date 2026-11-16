@@ -12,3 +12,5 @@ This feeds the mandatory AI-use statement.
   "rule activated", approved the plan and asked for the empty-buffer rule in R3.
 - 2026-11-16 · WS-A (Person A) · Claude Code ran a short check (SEA 0→2, n=4000, forced alarm) and
   reported that the baseline creates a rule on ~90% of samples and predicts the majority class.
+  It then diagnosed the cause with read-only scripts (no repository code changed): almost every
+  sample updates the class histogram of every rule, so all rules converge to the class prior.
