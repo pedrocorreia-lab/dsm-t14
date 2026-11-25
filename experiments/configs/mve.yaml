@@ -19,7 +19,7 @@ stream_params: {}
 trigger_params:
   adwin: {delta: 0.002}
 
-# Key names of R1 are placeholders (defaults of docs/TASKS.md); to be agreed with WS-A.
+# Key names as accepted by WS-A's make_model; values are the defaults of docs/TASKS.md.
 model_params:
   baseline: {}
   R0: {}

@@ -24,12 +24,12 @@ trigger_params:
   adwin: {delta: 0.002}
   oracle: {delay: 0}
 
-# Passed as-is to make_model(variant, ..., params). The key names of R1-R4 are placeholders
-# with the defaults of docs/TASKS.md; they must be agreed with WS-A before integration.
+# Passed as-is to make_model(variant, ..., params). Key names as accepted by WS-A's
+# make_model (src/proposed/factory.py); values are the defaults of docs/TASKS.md.
 model_params:
   baseline: {}
   R0: {}
   R1: {grace_period: 500}
   R2: {prune_window: 500, grace_period: 500}
-  R3: {recalibration_buffer: 200}
-  R4: {keep_k: 2, support_decay: 0.99}
+  R3: {recal_buffer: 200}
+  R4: {reset_keep_k: 2, support_decay: 0.99}

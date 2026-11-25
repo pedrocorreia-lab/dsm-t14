@@ -7,6 +7,7 @@ import pytest
 
 from experiments.run_experiments import expand_runs, load_config
 from src.contracts import VARIANTS
+from src.proposed.factory import make_model
 from src.utils.streams import STREAM_DEFAULTS, STREAM_NAMES, _resolve_params
 from src.utils.triggers import TRIGGER_DEFAULTS
 
@@ -29,6 +30,21 @@ def test_config_is_valid(name):
         _resolve_params(spec["stream"], spec["stream_params"])
         assert set(spec["trigger_params"]) <= set(TRIGGER_DEFAULTS[spec["trigger"]])
     assert set(cfg["stream_params"]) <= set(STREAM_DEFAULTS)
+
+
+@pytest.mark.parametrize("name", ["smoke", "mve", "full"])
+def test_model_params_are_accepted_by_make_model(name):
+    # make_model rejects unknown keys, so a misspelt parameter name would make every run
+    # of that variant fail. Build each variant once with the params from the config.
+    # A variant that is not implemented on this branch yet (NotImplementedError) is
+    # skipped; after integration with WS-A every variant is checked.
+    cfg = load_config(CONFIG_DIR / f"{name}.yaml")
+    for variant, params in cfg["model_params"].items():
+        try:
+            model = make_model(variant, 3, 2, dict(params or {}))
+        except NotImplementedError:
+            continue
+        assert model.n_rules_ >= 0
 
 
 def test_smoke_covers_every_variant_and_trigger_quickly():

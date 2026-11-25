@@ -46,12 +46,12 @@ trigger_params:
   adwin: {delta: 0.002}
   oracle: {delay: 0}
 
-# Key names of R1-R4 are placeholders (defaults of docs/TASKS.md); to be agreed with WS-A.
+# Key names as accepted by WS-A's make_model; values are the defaults of docs/TASKS.md.
 # Values are frozen at M6 (docs/DECISIONS.md).
 model_params:
   baseline: {}
   R0: {}
   R1: {grace_period: 500}
   R2: {prune_window: 500, grace_period: 500}
-  R3: {recalibration_buffer: 200}
-  R4: {keep_k: 2, support_decay: 0.99}
+  R3: {recal_buffer: 200}
+  R4: {reset_keep_k: 2, support_decay: 0.99}
