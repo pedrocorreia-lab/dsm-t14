@@ -115,6 +115,17 @@ class InstrumentedSafe(EvolvingNeuroFuzzyUnimSafe):
     def on_drift(self, t: int) -> None:
         """Called by the runner right after learn_one at step t, when the trigger fired."""
         t = int(t)
+        # The responses compare the alarm step t with born_t / last_active_t, which come from
+        # this model's own clock self._t. If the runner's t were on another clock (1-based,
+        # or not counting warm-up samples it did not feed to the model), R1 would protect
+        # the wrong rules and R2 would prune the wrong ones, with no visible error.
+        # So fail loudly (CLAUDE.md rule 8) instead of silently mixing two clocks.
+        if t != self._t:
+            raise ValueError(
+                f"on_drift(t={t}) but the last sample learned has index {self._t} "
+                "(-1 = none yet). The runner must call on_drift with the 0-based index of the "
+                "sample it has just passed to learn_one, right after that call."
+            )
         self._log(t, "drift_response")
         self.response.on_drift(self, t)
 

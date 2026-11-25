@@ -227,6 +227,25 @@ def test_predict_one_does_not_change_the_model():
         assert np.array_equal(r.center, center) and np.array_equal(r.class_counts, counts)
 
 
+def test_on_drift_fails_loudly_on_a_clock_mismatch():
+    model = InstrumentedSafe(2, 2, **BASELINE_DEFAULTS)
+    # Alarm before any sample was learned.
+    with pytest.raises(ValueError, match="on_drift"):
+        model.on_drift(0)
+    for x in ([0.1, 0.2], [0.8, 0.9], [0.4, 0.5]):
+        model.learn_one(np.array(x), 0)
+    assert model._t == 2
+    n_events, n_rules = len(model.events), model.n_rules_
+    for bad in (model._t + 1, model._t - 1):     # e.g. a 1-based runner, or a stale t
+        with pytest.raises(ValueError, match="0-based index"):
+            model.on_drift(bad)
+    # A rejected call changes nothing and logs nothing.
+    assert len(model.events) == n_events and model.n_rules_ == n_rules
+    # The right t is accepted.
+    model.on_drift(model._t)
+    assert model.events[-1]["event"] == "drift_response" and model.events[-1]["t"] == 2
+
+
 def test_invalid_support_decay_fails_loudly():
     for bad in (0.0, -0.1, 1.5):
         with pytest.raises(ValueError, match="support_decay"):

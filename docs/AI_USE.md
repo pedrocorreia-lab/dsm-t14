@@ -14,3 +14,6 @@ This feeds the mandatory AI-use statement.
   reported that the baseline creates a rule on ~90% of samples and predicts the majority class.
   It then diagnosed the cause with read-only scripts (no repository code changed): almost every
   sample updates the class histogram of every rule, so all rules converge to the class prior.
+- 2026-11-25 · WS-A (Person A) · Claude Code reviewed the three pushed branches against the contract,
+  made `on_drift(t)` fail loudly when t differs from the model's own sample index (+ test), and ran
+  a throw-away integration of A+B+C (pytest, smoke config, analyze) without committing it.

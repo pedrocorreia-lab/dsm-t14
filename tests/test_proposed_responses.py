@@ -39,6 +39,14 @@ def _create_at(model, t):
     model._create_rule(np.array([0.9, 0.9]), 1, sigma=0.1)
 
 
+def _alarm(model, t):
+    """Raise an alarm at step t in a hand-made case. The model checks that the runner's t
+    equals its own clock (InstrumentedSafe.on_drift), so the clock is set to t first, as if
+    sample t had just been learned."""
+    model._t = t
+    model.on_drift(t)
+
+
 def _ids(model):
     return [r.rule_id for r in model.rules]
 
@@ -54,7 +62,7 @@ def _removed(model):
 def test_r0_cap_deletes_the_new_rule():
     # Reference behaviour (H1): the new rule has support 1, the lowest, and is deleted.
     model = _model_with_rules(NoResponse(), [5, 2, 9])
-    model.on_drift(10)
+    _alarm(model, 10)
     _create_at(model, 11)
     assert _ids(model) == [0, 1, 2]
     assert _removed(model) == [3]
@@ -62,7 +70,7 @@ def test_r0_cap_deletes_the_new_rule():
 
 def test_r1_protects_the_new_rule_and_deletes_the_weakest_old_one():
     model = _model_with_rules(ProtectResponse(grace_period=500), [5, 2, 9])
-    model.on_drift(10)
+    _alarm(model, 10)
     _create_at(model, 11)
     # Same situation as above, but the new rule (id 3) survives and the old rule with the
     # lowest support (id 1, support 2) is deleted instead.
@@ -82,7 +90,7 @@ def test_r1_without_alarm_is_the_baseline():
 def test_r1_rules_born_at_or_before_the_alarm_are_not_protected():
     model = _model_with_rules(ProtectResponse(grace_period=500), [5, 2, 9], max_rules=4)
     _create_at(model, 10)          # id 3, born at the alarm step itself (learn_one runs
-    model.on_drift(10)             # before on_drift), support 1 -> not protected
+    _alarm(model, 10)             # before on_drift), support 1 -> not protected
     _create_at(model, 11)          # id 4, protected
     assert _ids(model) == [0, 1, 2, 4]
     assert _removed(model) == [3]
@@ -91,7 +99,7 @@ def test_r1_rules_born_at_or_before_the_alarm_are_not_protected():
 def test_r1_protection_expires_after_the_grace_period():
     response = ProtectResponse(grace_period=5)
     model = _model_with_rules(response, [5, 2, 9])
-    model.on_drift(10)             # window = (10, 15]
+    _alarm(model, 10)             # window = (10, 15]
 
     _create_at(model, 15)          # last protected step: id 3 kept, old id 1 deleted
     assert _ids(model) == [0, 2, 3]
@@ -106,7 +114,7 @@ def test_r1_protection_expires_after_the_grace_period():
 
 def test_r1_when_all_rules_are_protected_the_original_rule_applies():
     model = _model_with_rules(ProtectResponse(grace_period=500), [5, 2, 9])
-    model.on_drift(10)
+    _alarm(model, 10)
     for t in (11, 12, 13):         # the three old rules are deleted, weakest first
         _create_at(model, t)
     assert _removed(model) == [1, 0, 2]
@@ -124,14 +132,14 @@ def test_r1_when_all_rules_are_protected_the_original_rule_applies():
 def test_r1_second_alarm_inside_the_window_extends_it():
     response = ProtectResponse(grace_period=5)
     model = _model_with_rules(response, [5, 2, 9])
-    model.on_drift(10)             # window = (10, 15]
+    _alarm(model, 10)             # window = (10, 15]
     _create_at(model, 12)          # id 3 protected, id 1 deleted
-    model.on_drift(14)             # still open -> window = (10, 19], id 3 stays protected
+    _alarm(model, 14)             # still open -> window = (10, 19], id 3 stays protected
     assert (response.window_start, response.window_end) == (10, 19)
     _create_at(model, 18)          # id 4 protected too; weakest old rule (id 0) deleted
     assert _ids(model) == [2, 3, 4]
 
-    model.on_drift(30)             # window was closed -> a new one: (30, 35]
+    _alarm(model, 30)             # window was closed -> a new one: (30, 35]
     assert (response.window_start, response.window_end) == (30, 35)
     assert not response.is_protected(model.rules[1], 31)   # id 3 was born before 30
 
@@ -193,7 +201,7 @@ def test_r2_prunes_only_the_stale_rules():
     model = _model_with_rules(PruneResponse(prune_window=100, grace_period=50), [5, 2, 9, 4])
     # Alarm at t=1000 -> the last 100 samples are 901..1000; stale = last_active_t <= 900.
     _set(model, "last_active_t", [900, 901, 10, 1000])
-    model.on_drift(1000)
+    _alarm(model, 1000)
     assert _ids(model) == [1, 3]
     pruned = _events(model, "prune")
     assert [ev["rule_id"] for ev in pruned] == [0, 2]
@@ -205,7 +213,7 @@ def test_r2_prunes_only_the_stale_rules():
 def test_r2_always_keeps_at_least_one_rule():
     model = _model_with_rules(PruneResponse(prune_window=100, grace_period=50), [5, 2, 9])
     _set(model, "last_active_t", [10, 300, 200])       # all stale at t=1000
-    model.on_drift(1000)
+    _alarm(model, 1000)
     assert _ids(model) == [1]                           # the most recently active one stays
     assert len(_events(model, "prune")) == 2
 
@@ -213,7 +221,7 @@ def test_r2_always_keeps_at_least_one_rule():
 def test_r2_nothing_stale_nothing_pruned():
     model = _model_with_rules(PruneResponse(prune_window=100, grace_period=50), [5, 2, 9])
     _set(model, "last_active_t", [950, 990, 1000])
-    model.on_drift(1000)
+    _alarm(model, 1000)
     assert _ids(model) == [0, 1, 2]
     assert _events(model, "prune") == []
     assert [ev["event"] for ev in model.events[-1:]] == ["drift_response"]
@@ -222,7 +230,7 @@ def test_r2_nothing_stale_nothing_pruned():
 def test_r2_cap_deletes_the_stalest_rule_during_the_grace_window_only():
     model = _model_with_rules(PruneResponse(prune_window=100, grace_period=50), [5, 2, 9])
     _set(model, "last_active_t", [990, 995, 950])       # none is stale; id 2 is the stalest
-    model.on_drift(1000)                                # grace window = (1000, 1050]
+    _alarm(model, 1000)                                # grace window = (1000, 1050]
 
     _create_at(model, 1050)                             # last step of the window
     # Baseline would delete the new rule (support 1). R2 deletes id 2, although it has the
@@ -294,12 +302,18 @@ def test_r3_uses_what_it_has_when_the_buffer_is_not_full_yet():
 
 
 def test_r3_with_an_empty_buffer_does_nothing():
-    # Alarm before any sample was learned: K must stay as it is (never forced to 0 or to
-    # a made-up value), global_mean stays None and no "recalibrate" event is written.
+    # Through the model, an alarm before any learn_one is now rejected by the clock check
+    # (InstrumentedSafe.on_drift), and nothing is changed or logged.
     model = InstrumentedSafe(2, 2, response=RecalibrateResponse(recal_buffer=200), **BASELINE_DEFAULTS)
-    model.on_drift(0)
+    with pytest.raises(ValueError, match="on_drift"):
+        model.on_drift(0)
+    assert model.events == []
+
+    # R3's own guard, called directly with an empty buffer: K must stay as it is (never
+    # forced to 0 or to a made-up value), global_mean stays None, no "recalibrate" event.
+    model.response.on_drift(model, 0)
     assert model.K == 0 and model.global_mean is None and model.global_X2 == 0.0
-    assert [ev["event"] for ev in model.events] == ["drift_response"]
+    assert model.events == []
 
     # The model then starts exactly like a fresh one.
     _learn(model, POINTS)
@@ -339,7 +353,7 @@ def test_r4_keeps_exactly_the_k_rules_with_highest_decayed_support():
     # Rule 0 has by far the highest (never-decaying) support but was not winning lately;
     # the recent winners are rules 3 and 1.
     _set(model, "decayed_support", [0.4, 6.0, 0.1, 9.5, 2.0])
-    model.on_drift(100)
+    _alarm(model, 100)
     assert model.n_rules_ == 2
     assert _ids(model) == [1, 3]                         # list order is preserved
     removed = _events(model, "reset_remove")
@@ -352,14 +366,14 @@ def test_r4_keeps_exactly_the_k_rules_with_highest_decayed_support():
 def test_r4_tie_keeps_the_rule_that_comes_first():
     model = _model_with_rules(PartialResetResponse(reset_keep_k=1), [1, 1, 1])
     _set(model, "decayed_support", [2.0, 2.0, 2.0])
-    model.on_drift(10)
+    _alarm(model, 10)
     assert _ids(model) == [0]
 
 
 @pytest.mark.parametrize("n_rules", [1, 2])
 def test_r4_does_nothing_with_k_or_fewer_rules(n_rules):
     model = _model_with_rules(PartialResetResponse(reset_keep_k=2), [4] * n_rules)
-    model.on_drift(10)
+    _alarm(model, 10)
     assert model.n_rules_ == n_rules
     assert _events(model, "reset_remove") == []
 
