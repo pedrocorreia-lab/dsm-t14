@@ -5,6 +5,10 @@
 Options: --dry-run (list the runs, run nothing), --jobs N (parallel processes),
 --variants a,b (only these variants), --force (rewrite existing runs), --out DIR.
 
+The run_id does not contain n or the parameters, so two configs that share a
+stream/seed/variant/trigger (e.g. smoke and mve) must write to different --out folders;
+the runner refuses to skip an existing run whose settings differ.
+
 Config keys (all required, unknown keys are rejected):
   name                        label stored in every config.json
   scaling                     "global" or "warmup"
@@ -214,7 +218,11 @@ def main(argv: list[str] | None = None) -> int:
     results = _run_batch(first, args.jobs, 0, len(specs))
     results += _run_batch(second, args.jobs, len(results), len(specs))
 
-    n_index = update_index(out_root.parent / "runs_index.csv", out_root, specs)
+    # The index sits next to the output folder and is named after it:
+    # results/runs -> results/runs_index.csv (the contract), results/smoke_runs ->
+    # results/smoke_runs_index.csv, so separate output folders never share an index.
+    index_path = out_root.parent / f"{out_root.name}_index.csv"
+    n_index = update_index(index_path, out_root, specs)
     counts = {s: sum(r["status"] == s for r in results) for s in ["done", "skipped", "failed"]}
     print(
         f"Finished in {time.perf_counter() - start:.1f}s: {counts['done']} done, "

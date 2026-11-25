@@ -194,6 +194,19 @@ def test_existing_run_is_skipped_unless_forced(tmp_path):
     assert "final_acc" in json.loads(marker.read_text())
 
 
+def test_existing_run_with_other_settings_is_not_silently_skipped(tmp_path):
+    # Same run_id (stream, seed, variant, trigger) but another n: e.g. smoke vs MVE.
+    run_one(_spec(tmp_path, n=300), model_factory=_dummy_factory)
+    with pytest.raises(ValueError, match=r"different settings.*n: existing=300, now=600"):
+        run_one(_spec(tmp_path, n=600), model_factory=_dummy_factory)
+    with pytest.raises(ValueError, match="model_params"):
+        run_one(_spec(tmp_path, n=300, model_params={"grace_period": 1}),
+                model_factory=_dummy_factory)
+    # The existing run was left untouched.
+    summary = tmp_path / "runs" / "sea_abrupt__s1__R0__oracle" / "summary.json"
+    assert json.loads(summary.read_text())["n"] == 300
+
+
 def test_memory_is_measured_in_a_separate_pass(tmp_path):
     made = []
 
@@ -335,6 +348,25 @@ def test_cli_end_to_end_with_the_baseline_in_two_processes(tmp_path, capsys):
     assert "0 done, 4 skipped, 0 failed" in capsys.readouterr().out
     assert stamp == {p.name: (p / "summary.json").stat().st_mtime_ns for p in out.iterdir()}
     assert len(pd.read_csv(tmp_path / "runs_index.csv")) == 4
+
+
+def test_cli_two_configs_with_shared_run_ids_need_separate_folders(tmp_path, capsys):
+    small = _write_config(tmp_path, n=200, streams=["sea_none"], seeds=[1],
+                          arms=[{"variants": ["baseline"], "triggers": ["none"]}])
+    big_cfg = yaml.safe_load(small.read_text())
+    big_cfg["n"] = 300
+    big = tmp_path / "big.yaml"
+    big.write_text(yaml.safe_dump(big_cfg))
+    common = ["--variants", "baseline"]
+
+    assert main(["--config", str(small), "--out", str(tmp_path / "smoke_runs"), *common]) == 0
+    # Same folder, other n: the run fails loudly instead of being skipped.
+    assert main(["--config", str(big), "--out", str(tmp_path / "smoke_runs"), *common]) == 1
+    assert "different settings" in capsys.readouterr().err
+    # Own folder: fine, and each folder gets its own index next to it.
+    assert main(["--config", str(big), "--out", str(tmp_path / "runs"), *common]) == 0
+    assert len(pd.read_csv(tmp_path / "smoke_runs_index.csv")) == 1
+    assert len(pd.read_csv(tmp_path / "runs_index.csv")) == 1
 
 
 def test_cli_reports_failures_with_a_non_zero_exit_code(tmp_path, capsys):

@@ -166,6 +166,28 @@ def _check_events(events: list[dict], run_id: str) -> None:
             raise ValueError(f"{run_id}: event {i} has unknown type {ev['event']!r}")
 
 
+# Settings that must match for an existing run folder to count as "this run, already done".
+SAME_RUN_KEYS = [
+    "stream", "seed", "n", "scaling", "variant", "trigger",
+    "stream_params", "model_params", "trigger_params",
+]
+
+
+def _check_same_settings(run_dir: Path, spec: dict, run_id: str) -> None:
+    """Fail loudly if an existing run folder was produced with different settings."""
+    config_path = run_dir / "config.json"
+    if not config_path.is_file():
+        raise FileNotFoundError(f"{run_dir} exists but has no config.json; inspect it by hand")
+    old = json.loads(config_path.read_text(encoding="utf-8"))
+    different = [k for k in SAME_RUN_KEYS if old.get(k) != spec[k]]
+    if different:
+        details = "; ".join(f"{k}: existing={old.get(k)!r}, now={spec[k]!r}" for k in different)
+        raise ValueError(
+            f"{run_id} already exists in {run_dir.parent} with different settings ({details}). "
+            "Use another output folder (--out) for this config, or --force to replace it."
+        )
+
+
 def run_one(spec: dict, model_factory: Callable | None = None) -> dict:
     """Run one experiment and write its folder. Returns {"run_id", "status", "path", ...}.
 
@@ -191,7 +213,11 @@ def run_one(spec: dict, model_factory: Callable | None = None) -> dict:
     run_dir = out_root / run_id
     if run_dir.exists():
         if not spec["force"]:
-            # Results are never overwritten (CLAUDE.md section 3, rule 6).
+            # Results are never overwritten (CLAUDE.md section 3, rule 6). But only skip
+            # if the existing run was made with the same settings: the run_id does not
+            # contain n or the parameters, so e.g. the smoke run (n=1000) and the MVE run
+            # (n=10000) of the same stream/seed/variant/trigger share one run_id.
+            _check_same_settings(run_dir, spec, run_id)
             return {"run_id": run_id, "status": "skipped", "path": str(run_dir)}
         shutil.rmtree(run_dir)
 

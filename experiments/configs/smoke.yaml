@@ -1,9 +1,10 @@
 # Smoke test: checks in a few seconds that streams, triggers, runner and every model variant
 # fit together. Not for results.
 #
-#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/smoke.yaml
+#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/smoke.yaml --out results/smoke_runs
 #
-# Until WS-A delivers R0-R4, add:  --variants baseline
+# Use its own --out folder: its run_ids (e.g. sea_abrupt__s1__baseline__none) are the same as
+# in mve/full, but with n=1000, so they must not sit in results/runs.
 
 name: smoke
 scaling: global          # open decision (CLAUDE.md section 6): global | warmup
