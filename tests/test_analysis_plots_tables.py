@@ -1,0 +1,142 @@
+"""Figures: each function must produce a real PDF and fail loudly on bad input (what a figure
+looks like is checked by eye). Tables: the LaTeX text is checked exactly on small inputs."""
+
+import math
+
+import pandas as pd
+import pytest
+
+from src.analysis import metrics as m
+from src.analysis import plots as p
+from src.analysis import stats as s
+from src.analysis import tables as tb
+from tests.fixtures import make_fake_runs as fk
+
+RESPONSES = ["R0", "R1", "R2", "R3", "R4"]
+
+
+@pytest.fixture(scope="module")
+def data(tmp_path_factory):
+    d = tmp_path_factory.mktemp("fake_results")
+    fk.make_fake_results(d)
+    runs = m.load_runs(d / "runs")
+    return {"runs": runs, "summary": m.summarize_runs(runs),
+            "drifts": pd.concat([m.drift_table(r) for r in runs], ignore_index=True)}
+
+
+def is_pdf(path):
+    return path.is_file() and path.read_bytes()[:5] == b"%PDF-" and path.stat().st_size > 2000
+
+
+# ----------------------------------------------------------------------------------------------
+# Figures
+# ----------------------------------------------------------------------------------------------
+def test_accuracy_figure_with_and_without_drift(data, tmp_path):
+    assert is_pdf(p.plot_accuracy_around_drift(data["runs"], "sea_abrupt", tmp_path / "a.pdf"))
+    # No drift point: the whole stream is drawn instead of a window around the drift.
+    assert is_pdf(p.plot_accuracy_around_drift(data["runs"], "sea_none", tmp_path / "b.pdf"))
+    # Drift before the first full window: the curve starts with NaN, must still draw.
+    assert is_pdf(p.plot_accuracy_around_drift(data["runs"], "edge_early", tmp_path / "c.pdf"))
+
+
+def test_n_rules_churn_and_recovery_figures(data, tmp_path):
+    assert is_pdf(p.plot_n_rules(data["runs"], "sea_abrupt", tmp_path / "rules.pdf"))
+    assert is_pdf(p.plot_churn(data["summary"], "sea_abrupt", tmp_path / "churn.pdf"))
+    assert is_pdf(p.plot_recovery_boxplot(data["drifts"], "sea_abrupt", tmp_path / "rec.pdf"))
+    # A run that never recovers is drawn as a censored point.
+    assert is_pdf(p.plot_recovery_boxplot(data["drifts"], "edge_never", tmp_path / "cens.pdf"))
+
+
+def test_cd_diagram(data, tmp_path):
+    grid = data["summary"][data["summary"]["variant"].isin(RESPONSES)]
+    res = s.compare_across_streams(grid, "accuracy", True, RESPONSES)
+    assert is_pdf(p.plot_cd_diagram(res["ranks"], res["nemenyi"], tmp_path / "cd.pdf"))
+
+
+def test_figures_fail_loudly(data, tmp_path):
+    with pytest.raises(ValueError, match="no runs"):
+        p.plot_n_rules(data["runs"], "no_such_stream", tmp_path / "x.pdf")
+    with pytest.raises(ValueError, match="PDF"):
+        p.plot_n_rules(data["runs"], "sea_abrupt", tmp_path / "x.png")
+    with pytest.raises(ValueError, match="no recovery time"):       # stream without drift
+        p.plot_recovery_boxplot(data["drifts"], "sea_none", tmp_path / "x.pdf")
+    with pytest.raises(ValueError, match="churn"):                  # edge run has no alarms
+        p.plot_churn(data["summary"], "edge_recurring", tmp_path / "x.pdf")
+
+
+def test_figures_are_not_overwritten_without_force(data, tmp_path):
+    out = p.plot_n_rules(data["runs"], "sea_abrupt", tmp_path / "rules.pdf")
+    with pytest.raises(FileExistsError):
+        p.plot_n_rules(data["runs"], "sea_abrupt", out)
+    assert is_pdf(p.plot_n_rules(data["runs"], "sea_abrupt", out, force=True))
+
+
+# ----------------------------------------------------------------------------------------------
+# Tables
+# ----------------------------------------------------------------------------------------------
+def test_formatting_helpers():
+    assert tb.latex_escape("sea_abrupt") == "sea\\_abrupt"
+    assert tb.latex_escape("50% & more") == "50\\% \\& more"
+    assert tb.format_mean_std(0.85, 0.0123, 3) == "0.850 $\\pm$ 0.012"
+    assert tb.format_mean_std(math.nan, 0.1) == "--"
+    assert tb.format_mean_std(12.0, math.nan, 1) == "12.0"       # a single run: no std
+    assert tb.format_p(0.0625) == "0.062" or tb.format_p(0.0625) == "0.063"
+    assert tb.format_p(0.00001) == "$<$0.001" and tb.format_p(math.nan) == "--"
+
+
+def test_latex_table_exact_text():
+    text = tb.latex_table(["Stream", "R0"], [["sea", "1.0"]], "Cap", "tab:x")
+    assert text == "\n".join([
+        "\\begin{table}[t]", "\\centering", "\\caption{Cap}", "\\label{tab:x}",
+        "\\begin{tabular}{lr}", "\\toprule", "Stream & R0 \\\\", "\\midrule",
+        "sea & 1.0 \\\\", "\\bottomrule", "\\end{tabular}", "\\end{table}", ""])
+    with pytest.raises(ValueError):
+        tb.latex_table(["a", "b"], [["only one cell"]], "c", "l")
+
+
+def test_metric_table_small_example():
+    summary = pd.DataFrame({
+        "stream": ["s_a"] * 4 + ["s_b"] * 2,
+        "variant": ["R0", "R0", "R1", "R1", "R0", "R1"],
+        "acc": [0.8, 0.9, 0.7, 0.7, 0.5, math.nan],
+    })
+    text = tb.metric_table(summary, "acc", "Accuracy", "tab:acc", decimals=2,
+                           higher_is_better=True)
+    assert "Stream & R0 & R1 \\\\" in text
+    # s_a: R0 mean 0.85 (std 0.07, best -> bold), R1 0.70 +/- 0.00
+    assert "s\\_a & \\textbf{0.85 $\\pm$ 0.07} & 0.70 $\\pm$ 0.00 \\\\" in text
+    # s_b: one run for R0 (no std), nothing for R1
+    assert "s\\_b & \\textbf{0.50} & -- \\\\" in text
+    with pytest.raises(KeyError):
+        tb.metric_table(summary, "no_such_metric", "c", "l")
+
+
+def test_metric_table_on_fake_runs_marks_fastest_recovery(data):
+    text = tb.metric_table(data["summary"], "mean_recovery_time", "Recovery", "tab:rec",
+                           decimals=0, higher_is_better=False)
+    line = next(l for l in text.splitlines() if l.startswith("sea\\_abrupt"))
+    cells = [c.strip() for c in line.rstrip("\\ ").split("&")]
+    # columns: stream, baseline, R0, R1, ... ; seeds add 0, 20, ..., 80 -> mean = seed-1 + 40
+    assert cells[1] == cells[2] == "1283 $\\pm$ 32"          # baseline equals R0
+    assert cells[3] == "\\textbf{883 $\\pm$ 32}"             # R1 is the fastest
+    none_line = next(l for l in text.splitlines() if l.startswith("sea\\_none"))
+    assert none_line.count("--") == 6                        # no drift: nothing to report
+
+
+def test_pairwise_table(data):
+    grid = data["summary"][data["summary"]["stream"].isin(["sea_abrupt"])]
+    grid = grid[grid["variant"].isin(RESPONSES)]
+    _, pairwise = s.compare_within_streams(grid, "mean_recovery_time", higher_is_better=False)
+    text = tb.pairwise_table(pairwise, "Wilcoxon", "tab:w", decimals=0)
+    assert "sea\\_abrupt & R1 vs R0 & 5 & -400 & 0.062 & 0.250 & -1.00 \\\\" in text
+    assert text.count("vs R0") == 4
+    with pytest.raises(KeyError):
+        tb.pairwise_table(pairwise.drop(columns="p_holm"), "c", "l")
+
+
+def test_write_table_does_not_overwrite(tmp_path):
+    out = tb.write_table("x", tmp_path / "t" / "a.tex")
+    assert out.read_text() == "x"
+    with pytest.raises(FileExistsError):
+        tb.write_table("y", out)
+    assert tb.write_table("y", out, force=True).read_text() == "y"

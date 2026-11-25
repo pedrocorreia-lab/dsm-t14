@@ -24,3 +24,6 @@ This feeds the mandatory AI-use statement.
 - 2026-11-25 · WS-B (Beatriz) · Claude Code renamed the R3/R4 config keys to WS-A's names (with a test),
   made the runner refuse to skip a run_id that exists with other settings (smoke vs mve), and ran
   smoke + mve against WS-A's code in a scratch copy (not results) to diagnose the majority-class issue.
+- 2026-11-12 · WS-C (Person C) · Claude Code wrote the fake-run generator with hand-computed
+  expected values, `src/analysis/{metrics,stats,plots,tables}.py`, `experiments/analyze.py` and
+  their tests; metric definitions and edge cases were proposed by Claude Code and approved by C.
