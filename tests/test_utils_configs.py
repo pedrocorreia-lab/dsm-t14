@@ -19,7 +19,7 @@ def _runs(name):
     return cfg, expand_runs(cfg)
 
 
-@pytest.mark.parametrize("name", ["smoke", "mve", "full"])
+@pytest.mark.parametrize("name", ["smoke", "mve", "mve_all", "full"])
 def test_config_is_valid(name):
     cfg, specs = _runs(name)
     assert cfg["name"] == name and specs
@@ -32,7 +32,7 @@ def test_config_is_valid(name):
     assert set(cfg["stream_params"]) <= set(STREAM_DEFAULTS)
 
 
-@pytest.mark.parametrize("name", ["smoke", "mve", "full"])
+@pytest.mark.parametrize("name", ["smoke", "mve", "mve_all", "full"])
 def test_model_params_are_accepted_by_make_model(name):
     # make_model rejects unknown keys, so a misspelt parameter name would make every run
     # of that variant fail. Build each variant once with the params from the config.
@@ -61,6 +61,20 @@ def test_mve_matches_the_protocol():
     assert Counter((s["variant"], s["trigger"]) for s in specs) == {
         ("baseline", "none"): 5, ("R0", "adwin"): 5, ("R1", "adwin"): 5,
     }
+
+
+def test_mve_all_is_the_mve_plus_r2_r3_r4():
+    # Same runs as mve.yaml with the same settings (so they are reused, not recomputed),
+    # plus R2, R3, R4 with ADWIN.
+    _, mve = _runs("mve")
+    _, mve_all = _runs("mve_all")
+    keys = ["stream", "seed", "n", "scaling", "variant", "trigger",
+            "stream_params", "model_params", "trigger_params"]
+    as_set = lambda specs: {tuple(str(s[k]) for k in keys) for s in specs}  # noqa: E731
+    assert as_set(mve) <= as_set(mve_all)
+    extra = [s for s in mve_all if s["variant"] in ("R2", "R3", "R4")]
+    assert len(mve_all) == len(mve) + len(extra) == 15 + 15
+    assert {s["trigger"] for s in extra} == {"adwin"}
 
 
 def test_full_matches_the_protocol():
