@@ -56,6 +56,13 @@ def test_oracle_fires_at_drift_points_with_optional_delay():
         make_trigger("oracle", drift_points=[])
 
 
+def test_oracle_past_the_end_of_the_stream_fails_loudly():
+    # Review of PR #3: with drift point + delay >= n the oracle used to never fire, silently.
+    assert _firings(make_trigger("oracle", {"delay": 9}, drift_points=[90], n=100), [0] * 100) == [99]
+    with pytest.raises(ValueError, match=r"past the end of the stream \(n=100\)"):
+        make_trigger("oracle", {"delay": 10}, drift_points=[90], n=100)
+
+
 @pytest.mark.parametrize("k", [0, 1, 7, 50])
 def test_random_fires_exactly_the_requested_number_of_times(k):
     n = 1000

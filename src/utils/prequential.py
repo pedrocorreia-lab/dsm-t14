@@ -93,12 +93,17 @@ def run_prequential(model, stream: StreamData, trigger) -> dict:
 # --------------------------------------------------------------------------------------
 # Provenance (what code and which packages produced a run)
 # --------------------------------------------------------------------------------------
-def collect_provenance() -> dict:
+# Folders whose NEW (untracked) files also make a run "dirty": code that ran but is in no
+# commit. Untracked files elsewhere (notes, drafts at the repo root) do not count.
+CODE_DIRS = ["src", "experiments"]
+
+
+def collect_provenance(repo_root: Path = REPO_ROOT) -> dict:
     """Git commit and package versions, stored in every config.json."""
 
     def git(*args: str) -> str:
         out = subprocess.run(
-            ["git", *args], cwd=REPO_ROOT, capture_output=True, text=True, check=False
+            ["git", *args], cwd=repo_root, capture_output=True, text=True, check=False
         )
         if out.returncode != 0:
             raise RuntimeError(f"git {' '.join(args)} failed: {out.stderr.strip()}")
@@ -108,9 +113,13 @@ def collect_provenance() -> dict:
 
     return {
         "git_commit": git("rev-parse", "HEAD"),
-        # True when files tracked by git were modified but not committed: the commit hash
-        # alone would then not describe the code that ran.
-        "git_dirty": bool(git("status", "--porcelain", "--untracked-files=no")),
+        # True when tracked files were modified but not committed, or when there are new,
+        # never-committed files in src/ or experiments/ (e.g. a new module that the run
+        # imports): in both cases the commit hash alone does not describe the code that ran.
+        "git_dirty": bool(
+            git("status", "--porcelain", "--untracked-files=no")
+            or git("status", "--porcelain", "--untracked-files=all", "--", *CODE_DIRS)
+        ),
         "versions": {
             "python": sys.version.split()[0],
             "numpy": np.__version__,
@@ -149,12 +158,14 @@ def _build_trigger(spec: dict, stream: StreamData, out_root: Path):
     name = spec["trigger"]
     kwargs: dict = {}
     if name == "oracle":
-        kwargs["drift_points"] = stream.drift_points
+        # n lets the oracle fail loudly if drift point + delay falls past the end.
+        kwargs.update(drift_points=stream.drift_points, n=len(stream.y))
     if name == "random":
         kwargs.update(
             n=len(stream.y), n_firings=_random_firings(spec, out_root), seed=spec["random_seed"]
         )
-    info = {k: v for k, v in kwargs.items() if k != "drift_points"}
+    # Recorded in config.json: only what the random trigger actually used (n, n_firings, seed).
+    info = kwargs if name == "random" else {}
     return (lambda: make_trigger(name, spec["trigger_params"], **kwargs)), info
 
 
@@ -219,7 +230,8 @@ def run_one(spec: dict, model_factory: Callable | None = None) -> dict:
             # (n=10000) of the same stream/seed/variant/trigger share one run_id.
             _check_same_settings(run_dir, spec, run_id)
             return {"run_id": run_id, "status": "skipped", "path": str(run_dir)}
-        shutil.rmtree(run_dir)
+        # With --force the old folder is NOT deleted here: it is replaced only at the very
+        # end, once the new run is complete, so a crash never loses the old result.
 
     stream = make_stream(
         spec["stream"], spec["seed"], spec["n"], spec["scaling"], spec["stream_params"]
@@ -307,7 +319,17 @@ def run_one(spec: dict, model_factory: Callable | None = None) -> dict:
     per_sample.to_csv(tmp_dir / "per_sample.csv", index=False)
     pd.DataFrame(events, columns=EVENT_COLUMNS).to_csv(tmp_dir / "events.csv", index=False)
     (tmp_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    tmp_dir.rename(run_dir)
+    if run_dir.exists():
+        # Only reached with force. The new run is complete in tmp_dir, so only now is the
+        # old one moved aside, the new one put in place, and the old one deleted.
+        old_dir = out_root / f"{run_id}.old"
+        if old_dir.exists():
+            shutil.rmtree(old_dir)  # leftover of a crash during an earlier replacement
+        run_dir.rename(old_dir)
+        tmp_dir.rename(run_dir)
+        shutil.rmtree(old_dir)
+    else:
+        tmp_dir.rename(run_dir)
 
     return {
         "run_id": run_id,
