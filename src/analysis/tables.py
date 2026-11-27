@@ -99,6 +99,38 @@ def metric_table(summary: pd.DataFrame, metric: str, caption: str, label: str,
     return latex_table(["Stream"] + [latex_escape(v) for v in variants], rows, caption, label)
 
 
+def survival_table(summary: pd.DataFrame, caption: str, label: str,
+                   thresholds=(100, 500)) -> str:
+    """H1 table: what happens to the rules created shortly after an alarm.
+
+    One row per (stream, variant) that has event data (the baseline has none, so it is left
+    out). Columns, each 'mean +/- std' over the seeds: rules created after an alarm per run,
+    fraction deleted in the very step they were created, and fractions that lived at least
+    S steps (metrics.survival_summary). H1 predicts, for R0, a high "removed same step" and a
+    low survival.
+    """
+    metrics = ([("n_rules_after_alarm", 1), ("frac_removed_same_step", 2)]
+               + [(f"frac_survive_{S}", 2) for S in thresholds])
+    aggs = {name: aggregate(summary, name).set_index(["stream", "variant"]) for name, _ in metrics}
+    keys = aggs["n_rules_after_alarm"].index
+    present = {v for _, v in keys}
+    order = [v for v in VARIANT_ORDER if v in present] + sorted(present - set(VARIANT_ORDER))
+    rows = []
+    for stream in sorted({s for s, _ in keys}):
+        for v in order:
+            if (stream, v) not in keys or aggs["n_rules_after_alarm"].at[(stream, v), "n"] == 0:
+                continue  # no event data (baseline) or no run of this variant on this stream
+            row = [latex_escape(stream), latex_escape(v)]
+            for name, decimals in metrics:
+                a = aggs[name]
+                row.append(format_mean_std(a.at[(stream, v), "mean"], a.at[(stream, v), "std"],
+                                           decimals))
+            rows.append(row)
+    header = (["Stream", "Variant", "Rules created", "Removed same step"]
+              + [f"Survive $\\geq${S}" for S in thresholds])
+    return latex_table(header, rows, caption, label, column_format="ll" + "r" * (len(header) - 2))
+
+
 def pairwise_table(pairwise: pd.DataFrame, caption: str, label: str, decimals: int = 1) -> str:
     """Wilcoxon-vs-control results (stats.compare_within_streams): one row per stream and
     variant with the median difference, raw p, Holm-adjusted p and Cliff's delta."""

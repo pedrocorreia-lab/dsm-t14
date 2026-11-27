@@ -43,6 +43,10 @@ Alarms              Number of alarms = sum of the alarm column (checked against 
                     "unknown" / "incremental": alarms are not classified (NaN).
 False-alarm cost    delta(a) = mean correct over [a+1, a+W] - mean correct over [a-W+1, a].
                     Negative = accuracy got worse after the alarm. NaN if a window does not fit.
+Random, never fired A "random" run fires as often as ADWIN did in the R0 run of the same stream
+                    and seed. If that was 0 times, the random run never called on_drift and is
+                    the R0 run again; it says nothing about "random vs detector". Such runs are
+                    flagged (``random_never_fired``) and left out of the comparisons.
 
 The "baseline" variant is not instrumented: its events.csv is empty BY CONTRACT, which does not
 mean "no rule was ever created". All event-based metrics are therefore NaN for it (not 0).
@@ -512,6 +516,8 @@ def run_summary(run: Run, W: int = W_DEFAULT, H: int = H_DEFAULT, Hc: int = HC_D
     classified = run.drift_type not in ("unknown", "incremental")
     false = at[at["is_false"] == True] if classified else at.iloc[0:0]   # noqa: E712
     out["n_alarms"] = len(at)
+    # See "Random, never fired" in the module docstring.
+    out["random_never_fired"] = bool(run.trigger == "random" and len(at) == 0)
     out["n_false_alarms"] = len(false) if classified else math.nan
     out["n_detected"] = int((at["is_false"] == False).sum()) if classified else math.nan  # noqa: E712
     out["n_missed"] = missed
