@@ -35,3 +35,5 @@ This feeds the mandatory AI-use statement.
   the oracle fails loudly past the end of the stream, and --dry-run flags runs with other settings (+ tests).
 - 2026-11-27 · WS-C (applied by Pedro, at his request) · Claude Code flagged random runs that never fired
   (`random_never_fired`, left out of the comparisons) and added the H1 table `rule_survival.tex` (+ tests).
+- 2026-11-27 · WS-A (Pedro) · Claude Code ran mve.yaml and the new mve_all.yaml (baseline + R0-R4, sea_abrupt,
+  5 seeds), ran the analysis, and drafted the M8 progress report from those results.
