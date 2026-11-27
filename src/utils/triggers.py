@@ -71,12 +71,22 @@ class OracleTrigger:
 
     name = "oracle"
 
-    def __init__(self, drift_points: list[int], delay: int = 0):
+    def __init__(self, drift_points: list[int], delay: int = 0, n: int | None = None):
         if not drift_points:
             raise ValueError("The oracle trigger needs a stream with known drift points")
         if delay < 0:
             raise ValueError(f"delay must be >= 0, got {delay}")
         self.fire_at = {int(d) + int(delay) for d in drift_points}
+        # n = stream length, when known (the runner always gives it). A firing step at or
+        # after n would never be reached, so the oracle would silently fire less often than
+        # there are drifts. Fail loudly instead (CLAUDE.md rule 8).
+        if n is not None:
+            late = sorted(s for s in self.fire_at if s >= n)
+            if late:
+                raise ValueError(
+                    f"Oracle firing step(s) {late} (drift point + delay {delay}) are past the "
+                    f"end of the stream (n={n}); reduce the delay"
+                )
 
     def update(self, error: int, t: int) -> bool:
         return t in self.fire_at
@@ -116,6 +126,7 @@ def make_trigger(
     params:        overrides of TRIGGER_DEFAULTS[name] (adwin: delta; oracle: delay).
     drift_points:  required by "oracle" (from StreamData.drift_points).
     n, n_firings, seed: required by "random" (stream length, how many times to fire, seed).
+                   n is optional for "oracle": if given, firing steps past the end fail.
                    The runner sets n_firings to the number of ADWIN alarms of the R0 run on
                    the same stream and seed.
     """
@@ -132,7 +143,7 @@ def make_trigger(
     if name == "adwin":
         return AdwinTrigger(delta=p["delta"])
     if name == "oracle":
-        return OracleTrigger(drift_points or [], delay=int(p["delay"]))
+        return OracleTrigger(drift_points or [], delay=int(p["delay"]), n=n)
     # name == "random": no silent defaults, every ingredient must be given explicitly.
     missing = [k for k, v in {"n": n, "n_firings": n_firings, "seed": seed}.items() if v is None]
     if missing:

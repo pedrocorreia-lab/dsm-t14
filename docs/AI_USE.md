@@ -13,3 +13,6 @@ This feeds the mandatory AI-use statement.
 - 2026-11-25 · WS-B (Beatriz) · Claude Code renamed the R3/R4 config keys to WS-A's names (with a test),
   made the runner refuse to skip a run_id that exists with other settings (smoke vs mve), and ran
   smoke + mve against WS-A's code in a scratch copy (not results) to diagnose the majority-class issue.
+- 2026-11-27 · WS-B (applied by Pedro, at his request) · Claude Code applied the review of PR #3: --force keeps
+  the old run until the new one is complete, git_dirty counts new files in src/ and experiments/,
+  the oracle fails loudly past the end of the stream, and --dry-run flags runs with other settings (+ tests).

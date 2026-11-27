@@ -1,6 +1,7 @@
 """Prequential runner: call order, output files, no overwriting, config expansion, CLI."""
 
 import json
+import subprocess
 
 import numpy as np
 import pandas as pd
@@ -194,6 +195,22 @@ def test_existing_run_is_skipped_unless_forced(tmp_path):
     assert "final_acc" in json.loads(marker.read_text())
 
 
+def test_force_keeps_the_old_run_if_the_new_one_crashes(tmp_path):
+    # Review of PR #3: --force used to delete the old folder before the new run existed.
+    spec = _spec(tmp_path)
+    run_one(spec, model_factory=_dummy_factory)
+    summary = tmp_path / "runs" / "sea_abrupt__s1__R0__oracle" / "summary.json"
+    before = summary.read_text()
+
+    def crashing_factory(*args):
+        raise RuntimeError("crash in the new run")
+
+    with pytest.raises(RuntimeError, match="crash in the new run"):
+        run_one({**spec, "force": True}, model_factory=crashing_factory)
+    assert summary.read_text() == before  # the old result is still there, unchanged
+    assert sorted(p.name for p in (tmp_path / "runs").iterdir()) == ["sea_abrupt__s1__R0__oracle"]
+
+
 def test_existing_run_with_other_settings_is_not_silently_skipped(tmp_path):
     # Same run_id (stream, seed, variant, trigger) but another n: e.g. smoke vs MVE.
     run_one(_spec(tmp_path, n=300), model_factory=_dummy_factory)
@@ -269,6 +286,32 @@ def test_provenance_has_commit_and_versions():
     assert {"python", "numpy", "pandas", "river"} <= set(prov["versions"])
 
 
+def test_git_dirty_counts_new_code_files_but_not_other_untracked_files(tmp_path):
+    # Review of PR #3: a new, never-committed module in src/ used to leave git_dirty false.
+    def git(*args):
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=tmp_path, check=True, capture_output=True,
+        )
+
+    git("init", "-q")
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.py").write_text("x = 1\n")
+    git("add", ".")
+    git("commit", "-q", "-m", "init")
+    assert collect_provenance(tmp_path)["git_dirty"] is False
+
+    (tmp_path / "notes.md").write_text("draft\n")           # untracked, outside code folders
+    assert collect_provenance(tmp_path)["git_dirty"] is False
+
+    (tmp_path / "src" / "new_module.py").write_text("y = 2\n")  # untracked code
+    assert collect_provenance(tmp_path)["git_dirty"] is True
+    (tmp_path / "src" / "new_module.py").unlink()
+
+    (tmp_path / "src" / "a.py").write_text("x = 3\n")          # modified tracked file
+    assert collect_provenance(tmp_path)["git_dirty"] is True
+
+
 # ---- config, index, command line ------------------------------------------------------
 def _write_config(tmp_path, **over):
     cfg = {
@@ -329,6 +372,23 @@ def test_cli_dry_run_writes_nothing(tmp_path, capsys):
     code = main(["--config", str(_write_config(tmp_path)), "--out", str(out), "--dry-run"])
     assert code == 0 and not out.exists()
     assert "16 runs (dry run" in capsys.readouterr().out
+
+
+def test_cli_dry_run_flags_existing_runs_with_other_settings(tmp_path, capsys):
+    # Review of PR #3: --dry-run used to show "[exists]" even for a run made with other
+    # settings (e.g. a smoke run in the MVE folder), which the real run then refuses.
+    out = tmp_path / "runs"
+    arms = [{"variants": ["baseline"], "triggers": ["none"]}]
+    small = _write_config(tmp_path, n=100, seeds=[1], streams=["sea_abrupt"], arms=arms)
+    assert main(["--config", str(small), "--out", str(out)]) == 0
+    capsys.readouterr()
+
+    assert main(["--config", str(small), "--out", str(out), "--dry-run"]) == 0
+    assert "sea_abrupt__s1__baseline__none  n=100  [exists]" in capsys.readouterr().out
+
+    bigger = _write_config(tmp_path, n=200, seeds=[1], streams=["sea_abrupt"], arms=arms)
+    assert main(["--config", str(bigger), "--out", str(out), "--dry-run"]) == 0
+    assert "[exists with OTHER settings" in capsys.readouterr().out
 
 
 def test_cli_end_to_end_with_the_baseline_in_two_processes(tmp_path, capsys):

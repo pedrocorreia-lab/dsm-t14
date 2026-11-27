@@ -38,6 +38,7 @@ import yaml
 from src.contracts import VARIANTS
 from src.utils.prequential import (
     REPO_ROOT,
+    _check_same_settings,
     collect_provenance,
     make_run_id,
     run_one_safe,
@@ -198,7 +199,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         for spec in specs:
             run_id = make_run_id(spec["stream"], spec["seed"], spec["variant"], spec["trigger"])
-            state = "exists" if (out_root / run_id).exists() else "to run"
+            run_dir = out_root / run_id
+            if not run_dir.exists():
+                state = "to run"
+            else:
+                # An existing folder counts as "done" only if it was made with the same
+                # settings; otherwise the real run would stop with an error, so say so now.
+                try:
+                    _check_same_settings(run_dir, spec, run_id)
+                    state = "exists"
+                except (ValueError, FileNotFoundError):
+                    state = "exists with OTHER settings: would fail, use another --out"
             print(f"{run_id}  n={spec['n']}  [{state}]")
         print(f"{len(specs)} runs (dry run, nothing executed). Output folder: {out_root}")
         return 0
