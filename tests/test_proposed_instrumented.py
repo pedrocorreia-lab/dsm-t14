@@ -131,6 +131,29 @@ def test_r0_equals_baseline_when_merging_is_possible():
     assert counts["remove_cap"] == 0
 
 
+def test_merge_is_not_counted_as_an_activation():
+    # Review of PR #1: a merge raises the support of the older rule, which must not be read
+    # as that rule winning. Merges only happen on creation steps (no winner on those steps),
+    # so after a merge at step t no remaining rule may have last_active_t == t.
+    # With support_decay = 1, decayed_support must still equal the baseline's support.
+    X, y, n_classes = _sea_with_drift(1500)
+    model = InstrumentedSafe(
+        n_features=X.shape[1], n_classes=n_classes, support_decay=1.0,
+        max_rules=None, tau_merge=0.3, min_rules_for_merge=1, min_support_for_merge=1,
+    )
+    n_merges = 0
+    for t, (xi, yi) in enumerate(zip(X, y)):
+        n_events = len(model.events)
+        model.learn_one(xi, int(yi))
+        merged = any(ev["event"] == "merge" for ev in model.events[n_events:])
+        if merged:
+            n_merges += 1
+            assert all(r.last_active_t < t for r in model.rules), f"merge target activated at t={t}"
+        for r in model.rules:
+            assert r.decayed_support == pytest.approx(r.support), f"t={t}, rule {r.rule_id}"
+    assert n_merges > 0
+
+
 def test_events_follow_the_contract():
     X, y, n_classes = _sea_with_drift(N_SAMPLES)
     model, _ = _run_side_by_side(X, y, n_classes, dict(BASELINE_DEFAULTS))

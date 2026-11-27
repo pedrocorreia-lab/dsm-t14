@@ -17,3 +17,6 @@ This feeds the mandatory AI-use statement.
 - 2026-11-25 · WS-A (Person A) · Claude Code reviewed the three pushed branches against the contract,
   made `on_drift(t)` fail loudly when t differs from the model's own sample index (+ test), and ran
   a throw-away integration of A+B+C (pytest, smoke config, analyze) without committing it.
+- 2026-11-27 · WS-A (Pedro) · Claude Code wrote the review of PR #3 (WS-B) with a check of label change and
+  class balance per stream, and, after the reviews of PR #1, stopped merges from counting as rule
+  activations (+ test) and documented the meaning of the event columns in `_log`.
