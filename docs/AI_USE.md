@@ -27,3 +27,6 @@ This feeds the mandatory AI-use statement.
 - 2026-11-12 · WS-C (Person C) · Claude Code wrote the fake-run generator with hand-computed
   expected values, `src/analysis/{metrics,stats,plots,tables}.py`, `experiments/analyze.py` and
   their tests; metric definitions and edge cases were proposed by Claude Code and approved by C.
+- 2026-11-27 · WS-A (Pedro) · Claude Code wrote the review of PR #3 (WS-B) with a check of label change and
+  class balance per stream, and, after the reviews of PR #1, stopped merges from counting as rule
+  activations (+ test) and documented the meaning of the event columns in `_log`.

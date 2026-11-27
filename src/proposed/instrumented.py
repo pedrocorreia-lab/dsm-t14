@@ -27,6 +27,14 @@ At most one rule is activated per sample. Hence:
 ``decayed_support`` is therefore the baseline's ``support`` counter with exponential
 forgetting (lambda = ``support_decay``); with lambda = 1 the two are identical.
 
+Merges are NOT activations. When the baseline merges the newest rule into an older one,
+the older rule's ``support`` also goes up (it absorbs the new rule's support). That rise
+must not be mistaken for a win, so the merge target keeps its ``last_active_t``; its
+``decayed_support`` absorbs the new rule's ``decayed_support``, mirroring what the
+baseline does with ``support``. (Merges only happen on steps where a rule was created, and
+on those steps there is no winner, so nothing else is lost.) With our configuration
+(max_rules=5) the baseline never merges, so this case matters only for other settings.
+
 Time
 ----
 ``self._t`` is the 0-based index of the sample being learned (first learn_one -> 0), the
@@ -79,6 +87,7 @@ class InstrumentedSafe(EvolvingNeuroFuzzyUnimSafe):
         self.events: list[dict] = []
         self._t: int = -1          # index of the sample being learned; -1 = nothing learned yet
         self._next_rule_id: int = 0
+        self._merge_targets: set[int] = set()  # reset at every learn_one
 
     # ------------------------------------------------------------------
     # StreamModel interface (src/contracts.py)
@@ -96,6 +105,9 @@ class InstrumentedSafe(EvolvingNeuroFuzzyUnimSafe):
         # Remember every rule's support before the update. Afterwards, the rule whose
         # support went up is the winner of this step (see "rule activated" above).
         support_before = {r.rule_id: r.support for r in self.rules}
+        # Filled by _maybe_merge_last_rule: rules whose support went up only because they
+        # absorbed the newest rule in a merge (not a win, see "Merges are NOT activations").
+        self._merge_targets: set[int] = set()
 
         self._update_one(x, int(y))  # the untouched baseline learning step
 
@@ -106,7 +118,7 @@ class InstrumentedSafe(EvolvingNeuroFuzzyUnimSafe):
                 # last_active_t = t, so there is nothing to decay yet.
                 continue
             r.decayed_support *= self.support_decay
-            if r.support > old_support:
+            if r.support > old_support and r.rule_id not in self._merge_targets:
                 r.decayed_support += 1.0
                 r.last_active_t = self._t
 
@@ -182,10 +194,16 @@ class InstrumentedSafe(EvolvingNeuroFuzzyUnimSafe):
         """
         n_before = self.n_rules_
         last = self.rules[-1] if self.rules else None
+        support_before = {r.rule_id: r.support for r in self.rules[:-1]}
         super()._maybe_merge_last_rule()
         if self.n_rules_ < n_before:
             # The baseline pops the last rule after folding it into an older one.
             self._log(self._t, "merge", last)
+            # Find the older rule that absorbed it: the only one whose support went up.
+            for r in self.rules:
+                if r.support > support_before[r.rule_id]:
+                    self._merge_targets.add(r.rule_id)
+                    r.decayed_support += last.decayed_support
 
     def remove_rules(self, indices: Iterable[int], event: str, t: int) -> None:
         """Delete the rules at these positions of self.rules, logging one event per rule.
@@ -203,6 +221,16 @@ class InstrumentedSafe(EvolvingNeuroFuzzyUnimSafe):
     def _log(self, t: int, event: str, rule: Optional[InstrumentedRule] = None) -> None:
         """Append one event; keys are exactly contracts.EVENT_COLUMNS, all values but
         ``event`` are ints. rule_support is the baseline's integer ``support`` at that moment.
+
+        What rule_id / rule_age / rule_support describe, per event (rule_age = t - born_t):
+          create                     the new rule (age 0, support 1)
+          remove_cap, prune,         the rule being deleted, just before deletion
+          reset_remove
+          merge                      the ABSORBED rule (the newest one, which disappears),
+                                     with its support before the merge; the rule that
+                                     absorbs it is not logged
+          drift_response,            no single rule: all three are NO_RULE (-1)
+          recalibrate
         """
         if event not in EVENT_TYPES:
             raise ValueError(f"Unknown event {event!r}; expected one of {EVENT_TYPES}")
