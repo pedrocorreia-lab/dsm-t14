@@ -33,3 +33,5 @@ This feeds the mandatory AI-use statement.
 - 2026-11-27 · WS-B (applied by Pedro, at his request) · Claude Code applied the review of PR #3: --force keeps
   the old run until the new one is complete, git_dirty counts new files in src/ and experiments/,
   the oracle fails loudly past the end of the stream, and --dry-run flags runs with other settings (+ tests).
+- 2026-11-27 · WS-C (applied by Pedro, at his request) · Claude Code flagged random runs that never fired
+  (`random_never_fired`, left out of the comparisons) and added the H1 table `rule_survival.tex` (+ tests).

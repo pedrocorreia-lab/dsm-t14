@@ -10,7 +10,8 @@ Reads every run folder under --runs and writes, under --out:
   tables/friedman_within_streams.csv Friedman test + average ranks, per stream and metric
   tables/wilcoxon_vs_control.csv     Wilcoxon + Holm + Cliff's delta against the control
   tables/friedman_across_streams.csv Friedman over the stream means + ranks + CD, per metric
-  tables/*.tex                       LaTeX (booktabs) tables for the paper
+  tables/*.tex                       LaTeX (booktabs) tables for the paper, including
+                                     rule_survival.tex (H1: fate of rules created after an alarm)
   figures/*.pdf                      accuracy around the drift, number of rules, churn,
                                      recovery box plots (per stream), critical-difference diagram
 
@@ -87,22 +88,44 @@ def analyze(runs_dir: Path, out: Path, trigger: str = "adwin", control: str = st
     _write_csv(alarms, tdir / "alarm_metrics.csv", written)
 
     # ---- 2. the comparison set: one trigger + the baseline ---------------------------------
-    def in_set(variant: str, trig: str) -> bool:
-        return trig == trigger or variant == "baseline"
+    # Random runs that never fired are copies of R0 (metrics module docstring, "Random, never
+    # fired"): they stay in the CSV files, flagged, but are left out of every comparison.
+    never_fired = set(summary.loc[summary["random_never_fired"].astype(bool), "run_id"])
+    if never_fired and trigger == "random":
+        print(f"[analyze] {len(never_fired)} random run(s) never fired (R0/adwin had 0 alarms) "
+              f"and are left out of the comparisons: {sorted(never_fired)}")
 
-    sel_runs = [r for r in runs if in_set(r.variant, r.trigger)]
+    def in_set(variant: str, trig: str, run_id: str) -> bool:
+        return (trig == trigger or variant == "baseline") and run_id not in never_fired
+
+    sel_runs = [r for r in runs if in_set(r.variant, r.trigger, r.run_id)]
     if not any(r.trigger == trigger for r in sel_runs):
-        raise ValueError(f"no runs with trigger '{trigger}' in {runs_dir}; "
-                         f"triggers found: {sorted({r.trigger for r in runs})}")
-    keep = [in_set(v, t) for v, t in zip(summary["variant"], summary["trigger"])]
+        raise ValueError(f"no runs with trigger '{trigger}' left to compare in {runs_dir}; "
+                         f"triggers found: {sorted({r.trigger for r in runs})}"
+                         + (f"; {len(never_fired)} random run(s) never fired" if never_fired else ""))
+    keep = [in_set(v, t, i) for v, t, i in
+            zip(summary["variant"], summary["trigger"], summary["run_id"])]
     sel = summary[keep]
-    sel_drifts = drifts[[in_set(v, t) for v, t in zip(drifts["variant"], drifts["trigger"])]]
+    sel_drifts = drifts[[in_set(v, t, i) for v, t, i in
+                         zip(drifts["variant"], drifts["trigger"], drifts["run_id"])]]
     streams = sorted(sel["stream"].unique())
 
     # ---- 3. LaTeX tables of means ----------------------------------------------------------
     for metric, higher, decimals, caption in COMPARED:
         text = tables.metric_table(sel, metric, caption, f"tab:{metric}", decimals, higher)
         written.append(tables.write_table(text, tdir / f"{metric}.tex", force))
+    # H1: fate of the rules created after an alarm (only variants with event data).
+    if sel["n_rules_after_alarm"].notna().any():
+        text = tables.survival_table(
+            sel, f"Rules created within {Hc} samples after an alarm: number per run, fraction "
+                 f"deleted in the step they were created, and fractions that lived at least "
+                 f"{' / '.join(str(S) for S in m.SURVIVAL_THRESHOLDS)} samples "
+                 f"(mean $\\pm$ std over seeds). R0 shows the baseline's own behaviour (H1).",
+            "tab:rule_survival", thresholds=m.SURVIVAL_THRESHOLDS)
+        written.append(tables.write_table(text, tdir / "rule_survival.tex", force))
+    else:
+        print("[analyze] no rule created after an alarm in the compared runs: "
+              "rule_survival.tex not written")
 
     # ---- 4. statistics ---------------------------------------------------------------------
     # The baseline is left out of the tests: it is the same model as R0 (identical accuracy)
