@@ -1,0 +1,66 @@
+# Final experiment, reduced design (Phase 4, 2026-12-01). Replaces full.yaml (kept for the record).
+# Main setting: warmup scaling, max_rules=5, seeds 1-10. See docs/DECISIONS.md.
+#
+#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/full_v2.yaml --out results/runs_warmup --dry-run
+#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/full_v2.yaml --out results/runs_warmup --jobs 6
+#
+# Run in parallel: us_per_sample from these runs is NOT comparable; runtimes come from
+# full_v2_timing.yaml (--jobs 1). Blocks (hypothesis):
+#   A  gaussian_shift_* + gaussian_abrupt: baseline + R0-R4/adwin, R1-R4/oracle+random  (H2, H3)
+#   B  sea_abrupt, agrawal_abrupt: baseline + R0-R4/adwin                                  (H1, link to M8)
+#   D  sea_none: R0-R4/adwin (every alarm is false)                                        (H3)
+#   E  elec2 (real; seed has no effect -> one seed): baseline + R0-R4/adwin                (external validity)
+
+name: full_v2
+scaling: warmup
+n: 10000
+seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+
+streams:
+  - gaussian_shift_abrupt      # groups move at n/2: needs new rules
+  - gaussian_shift_gradual     # same, transition width 1000 centred at n/2
+  - gaussian_shift_recurring   # A -> B -> A, drifts at n/3 and 2n/3
+  - gaussian_abrupt            # 2 groups, classes swap at n/2 (P(x) unchanged)
+  - sea_abrupt                 # M8 stream (H1)
+  - agrawal_abrupt             # H1
+  - sea_none                   # no drift
+  - {name: elec2, n: 45312, seeds: [1]}
+
+arms:
+  - variants: [baseline]
+    triggers: [none]
+    streams: [gaussian_shift_abrupt, gaussian_shift_gradual, gaussian_shift_recurring, gaussian_abrupt, sea_abrupt, agrawal_abrupt, elec2]
+  - {variants: [R0, R1, R2, R3, R4], triggers: [adwin]}
+  # oracle: separates "recovers better" from "learns better before the drift" (ADWIN also fires
+  # before the drift). random: same number of firings as ADWIN, random positions.
+  - variants: [R1, R2, R3, R4]
+    triggers: [oracle, random]
+    streams: [gaussian_shift_abrupt, gaussian_shift_gradual, gaussian_shift_recurring, gaussian_abrupt]
+
+measure_memory: false
+random_trigger_seed_offset: 1000
+
+stream_params:
+  gaussian_shift_abrupt: {cluster_std: 0.08}
+  gaussian_shift_gradual: {cluster_std: 0.08, width: 1000}
+  gaussian_shift_recurring: {cluster_std: 0.08}
+  gaussian_abrupt: {n_clusters: 2, n_features: 2, cluster_std: 0.08, min_separation: 0.3, flip_fraction: 0.5}
+  gaussian_gradual: {n_clusters: 2, n_features: 2, cluster_std: 0.08, min_separation: 0.3, flip_fraction: 0.5, width: 1000}
+  gaussian_recurring: {n_clusters: 2, n_features: 2, cluster_std: 0.08, min_separation: 0.3, flip_fraction: 0.5}
+  sea_abrupt: {variant_a: 0, variant_b: 2}
+  sea_none: {variant_a: 0}
+  agrawal_abrupt: {function_a: 0, function_b: 2}
+  rbf_incremental: {change_speed: 0.0001}
+  elec2: {drop_date: true}
+
+trigger_params:
+  adwin: {delta: 0.002}
+  oracle: {delay: 0}
+
+model_params:
+  baseline: {}
+  R0: {}
+  R1: {grace_period: 500}
+  R2: {prune_window: 500, grace_period: 500}
+  R3: {recal_buffer: 200}
+  R4: {reset_keep_k: 2, support_decay: 0.99}

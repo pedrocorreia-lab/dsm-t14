@@ -14,7 +14,9 @@ Config keys (all required, unknown keys are rejected):
   scaling                     "global" or "warmup"
   n                           default stream length
   seeds                       list of stream seeds
-  streams                     list of stream names, or {name: ..., n: ...} to override n
+  streams                     list of stream names, or {name: ..., n: ..., seeds: [...]} to
+                              override n and/or the seeds for that stream (e.g. elec2, whose
+                              seed has no effect, needs only one seed)
   arms                        list of {variants: [...], triggers: [...], streams: [...]?};
                               every variant x trigger of an arm is run on every stream
                               (or only on the arm's own "streams" list, if given)
@@ -83,16 +85,19 @@ def expand_runs(cfg: dict, only_variants: list[str] | None = None) -> list[dict]
     streams = []
     for entry in cfg["streams"]:
         entry = {"name": entry} if isinstance(entry, str) else dict(entry)
-        if set(entry) - {"name", "n"} or "name" not in entry:
-            raise ValueError(f"Bad stream entry {entry!r}; use a name or {{name, n}}")
+        if set(entry) - {"name", "n", "seeds"} or "name" not in entry:
+            raise ValueError(f"Bad stream entry {entry!r}; use a name or {{name, n, seeds}}")
         if entry["name"] not in STREAM_NAMES:
             raise ValueError(f"Unknown stream {entry['name']!r}; expected one of {STREAM_NAMES}")
-        streams.append((entry["name"], int(entry.get("n", cfg["n"]))))
+        seeds = entry.get("seeds", cfg["seeds"])
+        if not seeds:
+            raise ValueError(f"Stream entry {entry!r} has an empty seeds list")
+        streams.append((entry["name"], int(entry.get("n", cfg["n"])), list(seeds)))
 
-    known = {name for name, _ in streams}
+    known = {name for name, _, _ in streams}
     specs, seen = [], set()
-    for stream, n in streams:
-        for seed in cfg["seeds"]:
+    for stream, n, stream_seeds in streams:
+        for seed in stream_seeds:
             for arm in cfg["arms"]:
                 if set(arm) - {"variants", "triggers", "streams"} or not (
                     "variants" in arm and "triggers" in arm

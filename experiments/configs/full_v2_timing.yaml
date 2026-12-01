@@ -1,0 +1,32 @@
+# Runtime and memory subset (Phase 4, 2026-12-01). The ONLY source of us_per_sample and
+# peak_mem_kb for max_rules=5 in the paper: run alone on the reference machine with --jobs 1.
+#
+#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/full_v2_timing.yaml --out results/runs_warmup_timing --jobs 1
+
+name: full_v2_timing
+scaling: warmup
+n: 10000
+seeds: [1, 2, 3]
+streams: [gaussian_shift_abrupt, sea_abrupt]
+
+arms:
+  - {variants: [baseline], triggers: [none]}
+  - {variants: [R0, R1, R2, R3, R4], triggers: [adwin]}
+
+measure_memory: true
+random_trigger_seed_offset: 1000
+
+stream_params:
+  gaussian_shift_abrupt: {cluster_std: 0.08}
+  sea_abrupt: {variant_a: 0, variant_b: 2}
+
+trigger_params:
+  adwin: {delta: 0.002}
+
+model_params:
+  baseline: {}
+  R0: {}
+  R1: {grace_period: 500}
+  R2: {prune_window: 500, grace_period: 500}
+  R3: {recal_buffer: 200}
+  R4: {reset_keep_k: 2, support_decay: 0.99}

@@ -12,6 +12,9 @@ from src.utils.streams import STREAM_DEFAULTS, STREAM_NAMES, _resolve_params
 from src.utils.triggers import TRIGGER_DEFAULTS
 
 CONFIG_DIR = Path(__file__).resolve().parents[1] / "experiments" / "configs"
+V2_CONFIGS = ["full_v2", "full_v2_extra", "full_v2_maxrules10", "full_v2_maxrules20",
+              "full_v2_maxrules50", "full_v2_timing", "full_v2_global"]
+ALL_CONFIGS = ["smoke", "mve", "mve_all", "full"] + V2_CONFIGS
 
 
 def _runs(name):
@@ -19,12 +22,13 @@ def _runs(name):
     return cfg, expand_runs(cfg)
 
 
-@pytest.mark.parametrize("name", ["smoke", "mve", "mve_all", "full"])
+@pytest.mark.parametrize("name", ALL_CONFIGS)
 def test_config_is_valid(name):
     cfg, specs = _runs(name)
     assert cfg["name"] == name and specs
     # Final-result seeds stay below 100; seeds >= 100 are reserved for tuning.
     assert all(seed < 100 for seed in cfg["seeds"])
+    assert all(spec["seed"] < 100 for spec in specs)       # also per-stream seed lists
     for spec in specs:
         # Every stream / trigger parameter in the file is one the code really accepts.
         _resolve_params(spec["stream"], spec["stream_params"])
@@ -32,7 +36,7 @@ def test_config_is_valid(name):
     assert set(cfg["stream_params"]) <= set(STREAM_DEFAULTS)
 
 
-@pytest.mark.parametrize("name", ["smoke", "mve", "mve_all", "full"])
+@pytest.mark.parametrize("name", ALL_CONFIGS)
 def test_model_params_are_accepted_by_make_model(name):
     # make_model rejects unknown keys, so a misspelt parameter name would make every run
     # of that variant fail. Build each variant once with the params from the config.
@@ -96,3 +100,59 @@ def test_full_matches_the_protocol():
         assert s["n"] == (45312 if s["stream"] == "elec2" else 10000)
     # 7 streams x 10 seeds x (1 baseline + 5 adwin) + 4 streams x 10 seeds x 4 variants x 2 triggers
     assert len(specs) == 7 * 10 * 6 + 4 * 10 * 4 * 2
+
+
+# ---- reduced final design (Phase 4, 2026-12-01) ---------------------------------------------
+GAUSS = {"gaussian_shift_abrupt", "gaussian_shift_gradual", "gaussian_shift_recurring",
+         "gaussian_abrupt"}
+
+
+def test_full_v2_matches_the_phase4_design():
+    cfg, specs = _runs("full_v2")
+    assert cfg["scaling"] == "warmup" and not cfg["measure_memory"]
+    by = Counter((s["stream"], s["variant"], s["trigger"]) for s in specs)
+    for st in GAUSS | {"sea_abrupt", "agrawal_abrupt"}:
+        assert by[(st, "baseline", "none")] == 10
+        assert all(by[(st, v, "adwin")] == 10 for v in ["R0", "R1", "R2", "R3", "R4"])
+    for st in GAUSS:                                 # oracle and random only on the Gaussian streams
+        assert all(by[(st, v, t)] == 10 for v in ["R1", "R2", "R3", "R4"] for t in ["oracle", "random"])
+    assert {s["stream"] for s in specs if s["trigger"] in ("oracle", "random")} == GAUSS
+    assert by[("sea_none", "baseline", "none")] == 0 and by[("sea_none", "R3", "adwin")] == 10
+    elec = [s for s in specs if s["stream"] == "elec2"]
+    assert len(elec) == 6 and {s["seed"] for s in elec} == {1}     # the seed has no effect on elec2
+    assert all(s["stream_params"] == {"drop_date": True} for s in elec)
+    assert all("max_rules" not in s["model_params"] for s in specs)    # max_rules=5 (default)
+    assert len(specs) == 6 * 6 * 10 + 4 * 8 * 10 + 5 * 10 + 6
+
+
+@pytest.mark.parametrize("mr", [10, 20, 50])
+def test_maxrules_configs_only_change_max_rules(mr):
+    cfg, specs = _runs(f"full_v2_maxrules{mr}")
+    assert all(s["model_params"]["max_rules"] == mr for s in specs)
+    assert {s["trigger"] for s in specs} == {"adwin"}
+    gs = {s["variant"] for s in specs if s["stream"] == "gaussian_shift_abrupt"}
+    assert gs == (set() if mr == 50 else {"R0", "R1", "R2"})
+    assert {s["variant"] for s in specs if s["stream"] in ("sea_abrupt", "agrawal_abrupt")} == {"R0"}
+
+
+def test_global_reference_keeps_the_elec2_date():
+    cfg, specs = _runs("full_v2_global")
+    assert cfg["scaling"] == "global" and {s["variant"] for s in specs} == {"baseline"}
+    elec = [s for s in specs if s["stream"] == "elec2"]
+    assert len(elec) == 1 and elec[0]["stream_params"] == {"drop_date": False}
+
+
+def test_per_stream_seeds_override_and_are_validated():
+    cfg = {"name": "t", "scaling": "warmup", "n": 300, "seeds": [1, 2, 3],
+           "streams": ["sea_none", {"name": "sea_abrupt", "seeds": [7]}],
+           "arms": [{"variants": ["R0"], "triggers": ["adwin"]}],
+           "measure_memory": False, "random_trigger_seed_offset": 1000,
+           "stream_params": {}, "trigger_params": {}, "model_params": {"R0": {}}}
+    seeds = Counter((s["stream"], s["seed"]) for s in expand_runs(cfg))
+    assert seeds == {("sea_none", 1): 1, ("sea_none", 2): 1, ("sea_none", 3): 1, ("sea_abrupt", 7): 1}
+    cfg["streams"] = [{"name": "sea_abrupt", "seeds": []}]
+    with pytest.raises(ValueError, match="empty seeds"):
+        expand_runs(cfg)
+    cfg["streams"] = [{"name": "sea_abrupt", "seed": [7]}]
+    with pytest.raises(ValueError, match="Bad stream entry"):
+        expand_runs(cfg)
