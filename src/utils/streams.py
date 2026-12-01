@@ -66,6 +66,13 @@ STREAM_DEFAULTS: dict[str, dict] = {
         "n_drift_centroids": 50,
     },
     "elec2": {},
+    # "Learnable" streams (added 2026-12-01 after the supervisor's feedback): the baseline
+    # predicts the majority class on SEA and Agrawal, so recovery cannot be measured there.
+    # On two well-separated Gaussian blobs it does learn the concept before the drift.
+    "blobs_swap": {"sd": 0.05},
+    "blobs_gradual": {"sd": 0.05, "width": 1000},
+    "blobs_recurring": {"sd": 0.05},
+    "blobs_none": {"sd": 0.05},
 }
 
 STREAM_NAMES = list(STREAM_DEFAULTS)
@@ -246,7 +253,63 @@ def _build_elec2(seed, n, p):
     return X, y, 2, [], "unknown"
 
 
+# --------------------------------------------------------------------------------------
+# Blobs: two Gaussian clouds in 2-D, one per class; the drift swaps the labels
+# --------------------------------------------------------------------------------------
+# Concept A: points around (0.25, 0.25) are class 0, points around (0.75, 0.75) class 1.
+# Concept B: the same points with the labels swapped (class = 1 - class of concept A).
+# So P(x) never changes and P(y | x) flips completely at the drift: real concept drift with
+# 100% label disagreement, on data simple enough for the baseline to learn beforehand.
+BLOB_CENTRES = (0.25, 0.75)
+
+
+def _blobs(seed: int, n: int, sd: float) -> tuple[np.ndarray, np.ndarray]:
+    """Features and concept-A labels. Classes are drawn with probability 1/2 each."""
+    if not sd > 0:
+        raise ValueError(f"blobs need sd > 0, got {sd}")
+    rng = np.random.default_rng(seed)
+    y_a = rng.integers(0, 2, n)
+    centre = np.where(y_a[:, None] == 1, BLOB_CENTRES[1], BLOB_CENTRES[0])
+    X = centre + rng.normal(0.0, float(sd), (n, 2))
+    return X, y_a.astype(int)
+
+
+def _build_blobs_swap(seed, n, p):
+    d = n // 2
+    X, y_a = _blobs(seed, n, p["sd"])
+    y = np.where(np.arange(n) >= d, 1 - y_a, y_a)  # rows d..n-1 use concept B
+    return X, y, 2, [d], "abrupt"
+
+
+def _build_blobs_gradual(seed, n, p):
+    d = n // 2
+    X, y_a = _blobs(seed, n, p["sd"])
+    # The coin flips use a generator of their own, so the features are exactly those of
+    # blobs_swap / blobs_none with the same seed.
+    coins = np.random.default_rng([seed, 1]).random(n)
+    use_b = coins < gradual_probability(n, d, int(p["width"]))
+    y = np.where(use_b, 1 - y_a, y_a)
+    return X, y, 2, [d], "gradual"
+
+
+def _build_blobs_recurring(seed, n, p):
+    d1, d2 = n // 3, 2 * n // 3
+    X, y_a = _blobs(seed, n, p["sd"])
+    t = np.arange(n)
+    y = np.where((t >= d1) & (t < d2), 1 - y_a, y_a)  # A, then B, then back to A
+    return X, y, 2, [d1, d2], "recurring"
+
+
+def _build_blobs_none(seed, n, p):
+    X, y_a = _blobs(seed, n, p["sd"])
+    return X, y_a, 2, [], "none"
+
+
 _BUILDERS = {
+    "blobs_swap": _build_blobs_swap,
+    "blobs_gradual": _build_blobs_gradual,
+    "blobs_recurring": _build_blobs_recurring,
+    "blobs_none": _build_blobs_none,
     "sea_abrupt": _build_sea_abrupt,
     "sea_recurring": _build_sea_recurring,
     "sea_none": _build_sea_none,
