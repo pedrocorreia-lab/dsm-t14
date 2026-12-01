@@ -43,3 +43,6 @@ This feeds the mandatory AI-use statement.
 - 2026-12-01 · Protocol (Pedro) · Claude Code applied the Phase 1 amendments (elec2 keeps `date` in the global
   reference, `--out` folders named by scaling) and ran the Phase 2 step-0 diagnostics: rule-creation branches,
   a two-Gaussian sanity check and a reproduction of the upstream Safe results (scripts in paper/supplementary/diagnostics/).
+- 2026-12-01 · WS-B (applied by Pedro, at his request) · Claude Code added the Gaussian-cluster streams
+  `gaussian_{abrupt,gradual,recurring}` (+ tests) and ran the Phase 2 exploration on seeds 100-104: max_rules sweep on
+  SEA/Agrawal, generator grid and drop/recovery on the Gaussian streams (paper/supplementary/diagnostics/).
