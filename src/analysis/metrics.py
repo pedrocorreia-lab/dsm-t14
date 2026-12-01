@@ -26,6 +26,13 @@ Recovery time       theta = 0.95 * L_pre, t_min = position of the minimum above.
                     holds only pre-drift samples, so acc_W(d) is trivially above theta.
                     The value includes the lag of the window itself (up to W samples); the lag is
                     the same for every variant, so comparisons between variants are fair.
+Kappa version       MAIN metric since 1 Dec (DECISIONS.md, frozen before the final runs): the same
+                    drop / recovery on windowed kappa, with L = kappa_W(d-1), threshold 0.9 * L,
+                    and "not learned" (drop and recovery NaN, never 0) when L <= 0. Plus the
+                    kappa over the 1000 samples before d ("learned before the drift") and over
+                    [d, d+2000) ("post-drift kappa"). See kappa_drift_recovery.
+Whole-stream        accuracy and kappa are computed from eval_start on: warmup_n (500) with
+                    warm-up scaling, 0 with global scaling.
 Created / removed   From events.csv. created = "create"; removed = "remove_cap", "merge", "prune",
                     "reset_remove" (each takes one rule out of the rule base).
 Churn after alarm   For an alarm at step a: created + removed with t in (a, a+H_c], plus the
@@ -82,6 +89,17 @@ RECOVERY_FRAC = 0.95
 DETECT_HORIZON = 1000
 SURVIVAL_THRESHOLDS = (100, 500)
 
+# Frozen kappa-based recovery protocol (docs/DECISIONS.md, 2026-12-01).
+KAPPA_RECOVERY_FRAC = 0.9   # recovered when kappa_W >= 0.9 * L (kappa is noisier than accuracy)
+LEARN_LEN = 1000            # "learned before the drift" = kappa over the last 1000 samples
+POST_LEN = 2000             # post-drift kappa over [d, d+2000)
+STRUCT_LEN = 1000           # structural counts after the drift over [d, d+1000)
+ALIVE_AFTER = 100           # share of the new rules still alive 100 samples after creation
+# Default of src/utils/streams.py COMMON_DEFAULTS["warmup_n"] (WS-B). config.json stores only the
+# stream parameters set in the YAML file, so when warmup_n is not there the default applied.
+WARMUP_N_DEFAULT = 500
+DEFAULT_MAX_RULES = 5       # protocol value (DECISIONS.md); used when model_params does not set it
+
 _EPS = 1e-12   # tolerance for ">=" on floating-point accuracies
 
 
@@ -120,6 +138,30 @@ class Run:
     @property
     def alarm_ts(self) -> list[int]:
         return np.flatnonzero(self.per_sample["alarm"].to_numpy() == 1).tolist()
+
+    @property
+    def y(self) -> np.ndarray: return self.per_sample["y"].to_numpy()
+    @property
+    def y_hat(self) -> np.ndarray: return self.per_sample["y_hat"].to_numpy()
+
+    @property
+    def scaling(self) -> str:
+        if "scaling" not in self.config:
+            raise KeyError(f"{self.path}/config.json: missing key 'scaling'")
+        return self.config["scaling"]
+
+    @property
+    def eval_start(self) -> int:
+        """First sample counted by the whole-stream metrics (accuracy, kappa). With warm-up
+        scaling the first warmup_n rows are scaled with their own min/max, so they are left out
+        (DECISIONS.md 2026-12-01); with global scaling every sample counts."""
+        if self.scaling != "warmup":
+            return 0
+        return int((self.config.get("stream_params") or {}).get("warmup_n", WARMUP_N_DEFAULT))
+
+    @property
+    def max_rules(self) -> int:
+        return int((self.config.get("model_params") or {}).get("max_rules", DEFAULT_MAX_RULES))
 
     @property
     def events_available(self) -> bool:
@@ -282,6 +324,83 @@ def drift_recovery(correct: np.ndarray, drift_points: list[int], W: int = W_DEFA
     return pd.DataFrame(rows, columns=DRIFT_COLUMNS)
 
 
+KAPPA_DRIFT_COLUMNS = ["drift", "k_pre_level", "k_min", "k_t_min", "k_drop", "k_recovery_time",
+                       "k_censored", "k_no_drop", "k_not_learned", "kappa_learn_before",
+                       "kappa_post"]
+
+
+def _kappa_between(y: np.ndarray, y_hat: np.ndarray, lo: int, hi: int) -> float:
+    """Cohen's kappa over [lo, hi). NaN for an empty interval or when p_e = 1."""
+    if hi <= lo:
+        return math.nan
+    return cohen_kappa(y[lo:hi], y_hat[lo:hi])
+
+
+def kappa_drift_recovery(y: np.ndarray, y_hat: np.ndarray, drift_points: list[int],
+                         W: int = W_DEFAULT, H: int = H_DEFAULT,
+                         recovery_frac: float = KAPPA_RECOVERY_FRAC,
+                         learn_len: int = LEARN_LEN, post_len: int = POST_LEN) -> pd.DataFrame:
+    """Drop and recovery measured on windowed kappa (frozen definitions, DECISIONS.md 2026-12-01).
+
+    One row per drift point d (sorted), same order as ``drift_recovery``:
+
+    k_pre_level   L = kappa_W(d-1), i.e. kappa over [d-W, d-1]. NaN if d < W.
+    k_drop        L - min kappa_W(t) for t in [d, d+H), cut at the next drift / end of stream;
+                  k_t_min = first position of that minimum.
+    k_recovery    t_rec - d, t_rec = first t >= t_min with kappa_W(t) >= recovery_frac * L,
+                  searched up to the next drift / end. 0 if kappa_W(t_min) is already above the
+                  threshold (k_no_drop). If never reached: CENSORED at (next drift or end) - d.
+    k_not_learned L <= 0 (or L undefined because the window held one class only): the model had
+                  not learned the concept, so a drop or a recovery means nothing. Drop and
+                  recovery are then NaN, never 0.
+    kappa_learn_before  kappa over [d-learn_len, d): "how well was the concept learned".
+                  NaN if d < learn_len. Not cut at an earlier drift (drifts in our streams are
+                  at least 3333 samples apart).
+    kappa_post    kappa over [d, d+post_len), cut at the next drift / end of stream.
+
+    Windows where kappa is undefined (p_e = 1) are NaN and are skipped by the min and by the
+    recovery search (NaN >= threshold is False).
+    """
+    y, y_hat = np.asarray(y), np.asarray(y_hat)
+    n = len(y)
+    kap = windowed_kappa(y, y_hat, W)
+    drifts = sorted(int(d) for d in drift_points)
+    rows = []
+    for i, d in enumerate(drifts):
+        if not 0 <= d < n:
+            raise ValueError(f"drift point {d} outside the stream (n={n})")
+        end = drifts[i + 1] if i + 1 < len(drifts) else n
+        row = dict.fromkeys(KAPPA_DRIFT_COLUMNS, math.nan)
+        row.update(drift=d, k_censored=False, k_no_drop=False, k_not_learned=False,
+                   kappa_learn_before=_kappa_between(y, y_hat, d - learn_len, d)
+                   if d >= learn_len else math.nan,
+                   kappa_post=_kappa_between(y, y_hat, d, min(d + post_len, end)))
+        if d >= W:
+            level = float(kap[d - 1])
+            row["k_pre_level"] = level
+            segment = kap[d:min(d + H, end)]
+            if not level > 0:                     # also catches NaN
+                row["k_not_learned"] = True
+            elif np.isnan(segment).all():
+                pass                              # kappa undefined after the drift: leave NaN
+            else:
+                t_min = d + int(np.nanargmin(segment))
+                theta = recovery_frac * level
+                row.update(k_min=float(kap[t_min]), k_t_min=t_min,
+                           k_drop=level - float(kap[t_min]))
+                if kap[t_min] >= theta - _EPS:
+                    row.update(k_recovery_time=0, k_no_drop=True)
+                else:
+                    with np.errstate(invalid="ignore"):
+                        back = np.flatnonzero(kap[t_min:end] >= theta - _EPS)
+                    if len(back):
+                        row["k_recovery_time"] = t_min + int(back[0]) - d
+                    else:
+                        row.update(k_recovery_time=end - d, k_censored=True)
+        rows.append(row)
+    return pd.DataFrame(rows, columns=KAPPA_DRIFT_COLUMNS)
+
+
 # ----------------------------------------------------------------------------------------------
 # Structural metrics (from events.csv)
 # ----------------------------------------------------------------------------------------------
@@ -393,6 +512,63 @@ def survival_summary(surv: pd.DataFrame, thresholds=SURVIVAL_THRESHOLDS) -> dict
     return out
 
 
+LIFETIME_COLUMNS = ["rule_id", "t_create", "t_remove", "lifetime", "censored"]
+
+
+def rule_lifetimes(events: pd.DataFrame, n: int) -> pd.DataFrame:
+    """Creation step, first removal step and lifetime of EVERY rule created in the run.
+
+    One pass over events.csv (file order = time order), so it stays fast on real runs with
+    ~18 000 events. A rule never removed is censored with lifetime n - t_create. As in
+    ``rule_survival``, a "merge" removes the rule named in rule_id (the absorbed one).
+    """
+    alive: dict[int, int] = {}
+    rows = []
+    for t, kind, rid in zip(events["t"].to_numpy(dtype=int), events["event"].to_numpy(),
+                            events["rule_id"].to_numpy(dtype=int)):
+        if kind in CREATE_EVENTS:
+            alive[rid] = t
+        elif kind in REMOVAL_EVENTS and rid in alive:
+            t_c = alive.pop(rid)
+            rows.append([rid, t_c, t, t - t_c, False])
+    rows += [[rid, t_c, math.nan, n - t_c, True] for rid, t_c in alive.items()]
+    return pd.DataFrame(rows, columns=LIFETIME_COLUMNS).sort_values(
+        ["t_create", "rule_id"], kind="stable").reset_index(drop=True)
+
+
+DRIFT_STRUCTURE_COLUMNS = ["drift", "created_after_drift", "removed_after_drift",
+                           "frac_new_removed_same_step", "frac_new_alive_100"]
+
+
+def drift_structure(events: pd.DataFrame | None, drift_points: list[int], n: int,
+                    length: int = STRUCT_LEN, alive_after: int = ALIVE_AFTER) -> pd.DataFrame:
+    """Structural change after each drift d, over [d, d+length) (cut at the end of the stream).
+
+    created / removed: create events and removal events (remove_cap, merge, prune, reset_remove)
+    in that interval; removals made by an oracle response at step d are included.
+    frac_new_removed_same_step: among the rules created in the interval, share deleted in the
+    step they were created (the H1 signature). frac_new_alive_100: share that lived at least
+    ``alive_after`` samples, among those we can observe that long (see survival_summary).
+    ``events=None`` (baseline, not instrumented): everything NaN.
+    """
+    rows = []
+    life = rule_lifetimes(events, n) if events is not None else None
+    for d in sorted(int(x) for x in drift_points):
+        row = dict.fromkeys(DRIFT_STRUCTURE_COLUMNS, math.nan)
+        row["drift"] = d
+        if events is not None:
+            hi = min(d + length, n)
+            created, removed = _churn_between(events, d, hi - 1)
+            row.update(created_after_drift=created, removed_after_drift=removed)
+            new = life[(life["t_create"] >= d) & (life["t_create"] < hi)]
+            if len(new):
+                s = survival_summary(new, thresholds=(alive_after,))
+                row["frac_new_removed_same_step"] = s["frac_removed_same_step"]
+                row["frac_new_alive_100"] = s[f"frac_survive_{alive_after}"]
+        rows.append(row)
+    return pd.DataFrame(rows, columns=DRIFT_STRUCTURE_COLUMNS)
+
+
 def removal_ages(events: pd.DataFrame) -> pd.DataFrame:
     """The removal events with the age of the rule when it was removed (t, event, rule_id,
     rule_age). Empty table when nothing was removed."""
@@ -460,8 +636,14 @@ def _id_columns(run: Run) -> dict:
 
 def drift_table(run: Run, W: int = W_DEFAULT, H: int = H_DEFAULT,
                 recovery_frac: float = RECOVERY_FRAC) -> pd.DataFrame:
-    """drift_recovery of one run, with the identifying columns in front."""
+    """One row per drift of one run: the accuracy version (drift_recovery), the kappa version
+    (kappa_drift_recovery, the main one since 1 Dec) and the structure after the drift
+    (drift_structure), with the identifying columns in front."""
     table = drift_recovery(run.correct, run.drift_points, W, H, recovery_frac)
+    kap = kappa_drift_recovery(run.y, run.y_hat, run.drift_points, W, H)
+    struct = drift_structure(run.events if run.events_available else None, run.drift_points,
+                             run.n)
+    table = pd.concat([table, kap.drop(columns="drift"), struct.drop(columns="drift")], axis=1)
     for i, (k, v) in enumerate(_id_columns(run).items()):
         table.insert(i, k, v)
     return table
@@ -494,12 +676,17 @@ def run_summary(run: Run, W: int = W_DEFAULT, H: int = H_DEFAULT, Hc: int = HC_D
     ps = run.per_sample
     out = _id_columns(run)
     out["n"] = run.n
-    out["accuracy"] = float(ps["correct"].mean())
-    out["kappa"] = cohen_kappa(ps["y"].to_numpy(), ps["y_hat"].to_numpy())
+    out["scaling"] = run.scaling
+    out["max_rules"] = run.max_rules
+    # Whole-stream metrics from eval_start on (warm-up rows left out, see Run.eval_start).
+    s = run.eval_start
+    out["eval_start"] = s
+    out["accuracy"] = float(ps["correct"].iloc[s:].mean())
+    out["kappa"] = cohen_kappa(ps["y"].to_numpy()[s:], ps["y_hat"].to_numpy()[s:])
     out["mean_n_rules"] = float(ps["n_rules"].mean())
 
     # --- drop and recovery (drifts that are too early are left out of the averages) ---
-    dr = drift_recovery(run.correct, run.drift_points, W, H, recovery_frac)
+    dr = drift_table(run, W, H, recovery_frac)
     ok = dr[~dr["too_early"].astype(bool)]
     out["n_drifts"] = len(dr)
     out["n_drifts_evaluated"] = len(ok)
@@ -508,6 +695,19 @@ def run_summary(run: Run, W: int = W_DEFAULT, H: int = H_DEFAULT, Hc: int = HC_D
     out["mean_recovery_time"] = _nanmean(ok["recovery_time"])   # censored rows: lower bound
     out["n_censored"] = int(ok["censored"].astype(bool).sum())
     out["frac_censored"] = out["n_censored"] / len(ok) if len(ok) else math.nan
+    # Kappa version (main metric). Drifts where the concept was not learned (L <= 0) have NaN
+    # drop/recovery and are therefore left out of these means; they are counted separately.
+    learned = ok[~ok["k_not_learned"].astype(bool)]
+    out["n_not_learned"] = int(ok["k_not_learned"].astype(bool).sum())
+    out["mean_k_pre_level"] = _nanmean(ok["k_pre_level"])
+    out["mean_k_drop"] = _nanmean(learned["k_drop"])
+    out["mean_k_recovery_time"] = _nanmean(learned["k_recovery_time"])  # censored: lower bound
+    out["n_k_censored"] = int(learned["k_censored"].astype(bool).sum())
+    out["mean_kappa_learn_before"] = _nanmean(dr["kappa_learn_before"])
+    out["mean_kappa_post"] = _nanmean(dr["kappa_post"])
+    for col in ["created_after_drift", "removed_after_drift", "frac_new_removed_same_step",
+                "frac_new_alive_100"]:
+        out[f"mean_{col}"] = _nanmean(dr[col])
 
     # --- alarms ---
     at = alarm_table(run, W, Hc, detect_horizon)

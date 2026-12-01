@@ -127,11 +127,13 @@ def run_id_of(stream: str, seed: int, variant: str, trigger: str) -> str:
 def write_run(results_dir: Path, *, stream: str, seed: int, variant: str, trigger: str,
               correct: np.ndarray, n_rules: np.ndarray, alarm_ts: list[int], events: list[dict],
               drift_points: list[int], drift_type: str, us_per_sample: float = 50.0,
-              peak_mem_kb: float | None = None) -> Path:
+              peak_mem_kb: float | None = None, scaling: str = "global",
+              model_params: dict | None = None, stream_params: dict | None = None,
+              runs_folder: str = "runs") -> Path:
     """Write one run folder (config.json, per_sample.csv, events.csv, summary.json)."""
     results_dir = Path(results_dir)
     rid = run_id_of(stream, seed, variant, trigger)
-    run_dir = results_dir / "runs" / rid
+    run_dir = results_dir / runs_folder / rid
     if run_dir.exists():
         raise FileExistsError(f"run already exists, refusing to overwrite: {run_dir}")
     run_dir.mkdir(parents=True)
@@ -155,9 +157,11 @@ def write_run(results_dir: Path, *, stream: str, seed: int, variant: str, trigge
         w.writeheader()
         w.writerows(events)
 
+    # Same keys as the config.json written by src/utils/prequential.py (WS-B).
     config = {
-        "stream": stream, "seed": seed, "n": n, "variant": variant, "trigger": trigger,
-        "params": {"max_rules": 5, "tau_merge": 0.62, "scaling": "global"},
+        "run_id": rid, "stream": stream, "seed": seed, "n": n, "variant": variant,
+        "trigger": trigger, "scaling": scaling, "stream_params": stream_params or {},
+        "model_params": model_params or {}, "trigger_params": {},
         "git_commit": "fake", "versions": {"python": "3.11.5"},
         "timestamp": "2026-11-12T00:00:00",
     }
@@ -171,13 +175,13 @@ def write_run(results_dir: Path, *, stream: str, seed: int, variant: str, trigge
     }
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2))
 
-    index = results_dir / "runs_index.csv"
+    index = results_dir / f"{runs_folder}_index.csv"
     new = not index.exists()
     with open(index, "a", newline="") as f:
         w = csv.writer(f)
         if new:
             w.writerow(INDEX_COLUMNS)
-        w.writerow([rid, stream, seed, variant, trigger, f"runs/{rid}"])
+        w.writerow([rid, stream, seed, variant, trigger, f"{runs_folder}/{rid}"])
     return run_dir
 
 
@@ -302,6 +306,99 @@ def make_fake_results(results_dir: Path, seeds: tuple[int, ...] = SEEDS) -> list
     edge("edge_never", 6000, [(0, 0.9), (3000, 0.5)], [3000], [3050], "abrupt")
     edge("edge_early", 3000, [(0, 0.9), (200, 0.5), (1000, 0.9)], [200], [250], "abrupt")
     edge("edge_recurring", 6000, [(0, 0.9), (2000, 0.5)], [2000, 4000], [], "recurring")
+    return out
+
+
+# ----------------------------------------------------------------------------------------------
+# Second fake set: the final protocol (1 Dec). Warm-up scaling, oracle runs, max_rules folders.
+# ----------------------------------------------------------------------------------------------
+# With y_t = t % 2 every window of even length holds exactly half 0s and half 1s, so
+# P(y=c) = 1/2 and p_e = 1/2 whatever the predictions are. Hence kappa = 2 * accuracy - 1
+# EXACTLY on every such window: level 0.9 -> kappa 0.8, 0.8 -> 0.6, 0.5 -> 0.0. This gives
+# hand-computable kappa values from the accuracy patterns above.
+PROTO_STREAM = "shift_abrupt"
+PROTO_ALARMS = [1000, 3050]          # ADWIN: one false alarm, one detection
+# Samples at accuracy 0.5 after the drift, for seed 1 (each later seed adds SEED_STEP).
+# None = never recovers (the baseline / R0 situation on gaussian_shift_abrupt).
+PROTO_RECOVERY = {
+    ("baseline", "none"): None, ("R0", "adwin"): None,
+    ("R1", "adwin"): 400, ("R2", "adwin"): 600,
+    ("R1", "oracle"): 300, ("R2", "oracle"): 500,
+}
+# R1/adwin reacts to the false alarm at 1000 and is worse before the drift (0.8 instead of 0.9):
+# "learns worse before the drift" although it "recovers well after it".
+PROTO_DIP_BEFORE = {("R1", "adwin"): 0.8}
+MAXRULES_RECOVERY = {"R0": 600, "R1": 300}       # max_rules = 10: R0 now recovers
+TIMING_US = {"R0": 30.0, "R1": 31.0}             # sequential (--jobs 1) timing runs, max_rules 5
+MAXRULES_US = {"R0": 80.0, "R1": 85.0}           # max_rules = 10, also sequential
+
+
+def _proto_correct(n: int, recovery: int | None, dip: float | None, seed: int) -> np.ndarray:
+    segments = [(0, 0.9)]
+    if dip is not None:
+        segments.append((ALARM_FALSE + 1, dip))
+    segments.append((DRIFT, 0.5))
+    if recovery is not None:
+        segments.append((DRIFT + recovery + SEED_STEP * (seed - 1), 0.9))
+    return build_correct(n, segments)
+
+
+def _proto_events(variant: str, trigger: str) -> list[dict]:
+    """ADWIN runs reuse abrupt_events. Oracle runs fire once, exactly at the drift (t=3000)."""
+    if trigger != "oracle":
+        return abrupt_events(variant)
+    d = DRIFT
+    events = _initial_rules() + [ev(d, "drift_response")]
+    if variant == "R1":      # rule 10 is protected and kept; old rule 1 goes instead
+        events += [ev(3010, "create", 10, 0, 1), ev(3010, "remove_cap", 1, 3005, 800)]
+    elif variant == "R2":    # rule 2 pruned by the response at d itself; rule 10 kept
+        events += [ev(d, "prune", 2, 2980, 30), ev(3020, "create", 10, 0, 1)]
+    return events
+
+
+def make_protocol_results(results_dir: Path, seeds: tuple[int, ...] = (1, 2, 3)) -> list[Path]:
+    """Fake result set in the layout of the final design (full_v2*.yaml), scaling "warmup":
+
+      runs/            shift_abrupt: baseline/none, R0/adwin, R1+R2/adwin, R1+R2/oracle
+                       (+ flat_abrupt R0/adwin seed 1: accuracy 0.5 everywhere, kappa 0,
+                       i.e. the concept is never learned)
+      runs_maxrules10/ shift_abrupt R0/adwin, R1/adwin with model_params max_rules = 10
+      runs_timing/     shift_abrupt R0/adwin, R1/adwin, max_rules 5 (sequential timing pass)
+    """
+    results_dir = Path(results_dir)
+    out = []
+    common = dict(stream=PROTO_STREAM, drift_points=[DRIFT], drift_type="abrupt",
+                  scaling="warmup")
+    for seed in seeds:
+        for (variant, trigger), rec in PROTO_RECOVERY.items():
+            events = _proto_events(variant, trigger)
+            base = variant == "baseline"
+            alarms = [] if base else ([DRIFT] if trigger == "oracle" else PROTO_ALARMS)
+            out.append(write_run(
+                results_dir, seed=seed, variant=variant, trigger=trigger, **common,
+                correct=_proto_correct(N_ABRUPT, rec, PROTO_DIP_BEFORE.get((variant, trigger)),
+                                       seed),
+                n_rules=_baseline_n_rules(N_ABRUPT) if base
+                else n_rules_from_events(N_ABRUPT, events),
+                alarm_ts=alarms, events=events,
+                us_per_sample=50.0 + VARIANTS.index(variant)))   # parallel run: not comparable
+        for variant in ("R0", "R1"):
+            events = abrupt_events(variant)
+            for folder, rec, us, params in (
+                    ("runs_maxrules10", MAXRULES_RECOVERY[variant], MAXRULES_US[variant],
+                     {"max_rules": 10}),
+                    ("runs_timing", PROTO_RECOVERY[(variant, "adwin")], TIMING_US[variant], {})):
+                out.append(write_run(
+                    results_dir, seed=seed, variant=variant, trigger="adwin", **common,
+                    correct=_proto_correct(N_ABRUPT, rec, None, seed),
+                    n_rules=n_rules_from_events(N_ABRUPT, events), alarm_ts=PROTO_ALARMS,
+                    events=events, us_per_sample=us, model_params=params, runs_folder=folder))
+    events = _initial_rules() + [ev(a, "drift_response") for a in PROTO_ALARMS]
+    out.append(write_run(
+        results_dir, stream="flat_abrupt", seed=1, variant="R0", trigger="adwin",
+        correct=build_correct(N_ABRUPT, [(0, 0.5)]), n_rules=n_rules_from_events(N_ABRUPT, events),
+        alarm_ts=PROTO_ALARMS, events=events, drift_points=[DRIFT], drift_type="abrupt",
+        scaling="warmup"))
     return out
 
 
