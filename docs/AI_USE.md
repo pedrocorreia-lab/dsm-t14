@@ -49,3 +49,6 @@ This feeds the mandatory AI-use statement.
 - 2026-12-01 · WS-B + Protocol (Pedro) · Claude Code added `gaussian_shift_{abrupt,gradual,recurring}` (groups move to
   the other diagonal; + tests), set `gaussian_*` to 2 groups, compared R0-R4 with ADWIN on seeds 100-104 (no tuning)
   and wrote the Phase 2 decisions (criterion, main streams, limitation) for the group.
+- 2026-12-01 · WS-B + Protocol (Pedro) · Claude Code measured runtimes with --jobs 1, added per-stream `seeds` to the
+  runner (+ test), wrote the Phase 4 configs `full_v2*.yaml` (full.yaml kept) with tests, checked them end to end on
+  seed 100 in a scratch folder, and added the gaussian_shift note for the paper. Nothing run on seeds 1-10 yet.
