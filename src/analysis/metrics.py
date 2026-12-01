@@ -470,24 +470,19 @@ def rule_survival(events: pd.DataFrame, alarm_ts: list[int], n: int,
     Assumes that in a "merge" event rule_id is the rule that disappears (the newest one).
     """
     alarms = np.array(sorted(alarm_ts), dtype=int)
-    ev = events.reset_index(drop=True)
-    is_removal = ev["event"].isin(REMOVAL_EVENTS)
-    rows = []
-    for pos in np.flatnonzero(ev["event"].isin(CREATE_EVENTS).to_numpy()):
-        t_c = int(ev.at[pos, "t"])
-        k = np.searchsorted(alarms, t_c) - 1          # last alarm strictly before t_c
-        if k < 0 or t_c > alarms[k] + Hc:
-            continue                                   # not created shortly after an alarm
-        rid = ev.at[pos, "rule_id"]
-        # First removal of this rule logged after its creation (file order = time order).
-        later = ev.index[(ev.index > pos) & is_removal & (ev["rule_id"] == rid)]
-        if len(later):
-            t_r = int(ev.at[later[0], "t"])
-            rows.append([rid, int(alarms[k]), t_c, t_r, t_r - t_c, False,
-                         ev.at[later[0], "event"]])
-        else:
-            rows.append([rid, int(alarms[k]), t_c, math.nan, n - t_c, True, None])
-    return pd.DataFrame(rows, columns=SURVIVAL_COLUMNS)
+    if not len(alarms):
+        return pd.DataFrame(columns=SURVIVAL_COLUMNS)
+    # Lifetimes of all rules in one pass (fast on ~18 000 events), then keep the rules created
+    # in (a, a + Hc] after some alarm a.
+    life = rule_lifetimes(events, n, with_event=True)
+    t_c = life["t_create"].to_numpy(dtype=int)
+    k = np.searchsorted(alarms, t_c) - 1               # last alarm strictly before t_c
+    alarm_of = np.where(k >= 0, alarms[np.maximum(k, 0)], -1)
+    keep = (k >= 0) & (t_c <= alarm_of + Hc)
+    out = life[keep].copy()
+    out.insert(1, "alarm", alarm_of[keep])
+    out.loc[out["censored"], "removal_event"] = None
+    return out[SURVIVAL_COLUMNS].reset_index(drop=True)
 
 
 def survival_summary(surv: pd.DataFrame, thresholds=SURVIVAL_THRESHOLDS) -> dict:
@@ -515,25 +510,26 @@ def survival_summary(surv: pd.DataFrame, thresholds=SURVIVAL_THRESHOLDS) -> dict
 LIFETIME_COLUMNS = ["rule_id", "t_create", "t_remove", "lifetime", "censored"]
 
 
-def rule_lifetimes(events: pd.DataFrame, n: int) -> pd.DataFrame:
+def rule_lifetimes(events: pd.DataFrame, n: int, with_event: bool = False) -> pd.DataFrame:
     """Creation step, first removal step and lifetime of EVERY rule created in the run.
 
     One pass over events.csv (file order = time order), so it stays fast on real runs with
     ~18 000 events. A rule never removed is censored with lifetime n - t_create. As in
     ``rule_survival``, a "merge" removes the rule named in rule_id (the absorbed one).
+    Rows are in creation order (file order). ``with_event`` adds the removal event type.
     """
-    alive: dict[int, int] = {}
+    alive: dict[int, int] = {}      # rule_id -> row index of its open (not yet removed) entry
     rows = []
     for t, kind, rid in zip(events["t"].to_numpy(dtype=int), events["event"].to_numpy(),
                             events["rule_id"].to_numpy(dtype=int)):
         if kind in CREATE_EVENTS:
-            alive[rid] = t
+            alive[rid] = len(rows)
+            rows.append([rid, t, math.nan, n - t, True, None])
         elif kind in REMOVAL_EVENTS and rid in alive:
-            t_c = alive.pop(rid)
-            rows.append([rid, t_c, t, t - t_c, False])
-    rows += [[rid, t_c, math.nan, n - t_c, True] for rid, t_c in alive.items()]
-    return pd.DataFrame(rows, columns=LIFETIME_COLUMNS).sort_values(
-        ["t_create", "rule_id"], kind="stable").reset_index(drop=True)
+            row = rows[alive.pop(rid)]
+            row[2:6] = [t, t - row[1], False, kind]
+    cols = LIFETIME_COLUMNS + (["removal_event"] if with_event else [])
+    return pd.DataFrame([r[:len(cols)] for r in rows], columns=cols)
 
 
 DRIFT_STRUCTURE_COLUMNS = ["drift", "created_after_drift", "removed_after_drift",

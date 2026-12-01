@@ -154,6 +154,22 @@ def test_rule_lifetimes_known_values(fake):
                    3: (2800, 0, False), 10: (3060, 2940, True), 11: (3100, 300, False)}
 
 
+def test_event_metrics_are_fast_on_a_real_sized_run():
+    # Real runs: n = 10 000 and a rule created (and deleted by the cap) on ~90 % of samples,
+    # i.e. ~18 000 events, 1053 runs. The old rule_survival took ~1 s per run; now ~0.02 s.
+    import time
+    n, rows = 10_000, []
+    for t in range(n):
+        if t % 10:
+            rows += [(t, "create", t, 0, 1), (t, "remove_cap", t, 0, 1)]
+    ev = pd.DataFrame(rows, columns=m.EVENT_COLUMNS)
+    start = time.perf_counter()
+    surv = m.rule_survival(ev, list(range(500, n, 1000)), n)
+    m.drift_structure(ev, [5000], n)
+    assert time.perf_counter() - start < 0.5
+    assert len(surv) == 10 * 450 and (surv["lifetime"] == 0).all()
+
+
 @pytest.mark.parametrize("variant, expected", [
     # created, removed in [3000, 4000), share of new rules removed in their step, alive >= 100
     ("R0", (2, 2, 1.0, 0.0)),     # rules 10, 11 deleted by the cap at once (H1)

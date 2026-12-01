@@ -191,3 +191,54 @@ def test_command_line_on_a_minimal_result_set(tmp_path, capsys):
     assert not (out / "tables" / "friedman_across_streams.csv").exists()
     pw = pd.read_csv(out / "tables" / "wilcoxon_vs_control.csv")
     assert set(pw["variant"]) == {"R1"}
+
+
+# ----------------------------------------------------------------------------------------------
+# Rule-cap table (max_rules 5 from the main folder + folders with more rules)
+# ----------------------------------------------------------------------------------------------
+@pytest.fixture(scope="module")
+def maxrules_out(analysed_protocol):
+    d, _ = analysed_protocol
+    out = d / "out_maxrules"
+    an.main(["--runs", str(d / "runs"), "--out", str(out),
+             "--maxrules", str(d / "runs_maxrules10"), "--timing", str(d / "runs_timing")])
+    return d, out
+
+
+def test_maxrules_table_rows_and_known_values(maxrules_out):
+    _, out = maxrules_out
+    mr = pd.read_csv(out / "tables" / "maxrules_per_run.csv")
+    # Only the (stream, variant) pairs of the max_rules folders: shift_abrupt R0 and R1.
+    assert set(zip(mr["variant"], mr["max_rules"])) == {("R0", 5), ("R1", 5), ("R0", 10),
+                                                       ("R1", 10)}
+    assert set(mr["stream"]) == {"shift_abrupt"} and len(mr) == 12        # 4 x 3 seeds
+    row = lambda v, k: mr[(mr["variant"] == v) & (mr["max_rules"] == k) & (mr["seed"] == 1)].iloc[0]
+    # max_rules 5, R0 never recovers: kappa 0 after the drift. max_rules 10, R0 recovers after
+    # 600: [3000, 3600) 300 correct + [3600, 5000) 1260 correct -> accuracy 0.78 -> kappa 0.56.
+    assert row("R0", 5)["mean_kappa_post"] == pytest.approx(0.0)
+    assert row("R0", 10)["mean_kappa_post"] == pytest.approx(0.56)
+    # us/sample: max_rules 5 from the sequential timing runs, not from the parallel main runs.
+    assert row("R0", 5)["us_per_sample"] == fk.TIMING_US["R0"]
+    assert row("R1", 10)["us_per_sample"] == fk.MAXRULES_US["R1"]
+    assert row("R0", 5)["mean_frac_new_removed_same_step"] == 1.0     # H1 signature
+    text = (out / "tables" / "maxrules.tex").read_text(encoding="utf-8")
+    assert r"shift\_abrupt & R0 & 5 & " in text and r"shift\_abrupt & R0 & 10 & " in text
+    lines = [line for line in text.splitlines() if line.startswith(r"shift\_abrupt")]
+    assert [line.split(" & ")[1:3] for line in lines] == [["R0", "5"], ["R0", "10"],
+                                                          ["R1", "5"], ["R1", "10"]]
+
+
+def test_maxrules_without_timing_leaves_runtime_empty(analysed_protocol, tmp_path):
+    d, _ = analysed_protocol
+    an.analyze(d / "runs", tmp_path / "o", maxrules_dirs=[d / "runs_maxrules10"])
+    mr = pd.read_csv(tmp_path / "o" / "tables" / "maxrules_per_run.csv")
+    assert mr.loc[mr["max_rules"] == 5, "us_per_sample"].isna().all()
+
+
+def test_maxrules_fails_loudly(analysed_protocol, tmp_path):
+    d, _ = analysed_protocol
+    with pytest.raises(ValueError, match="pass --maxrules too"):
+        an.analyze(d / "runs", tmp_path / "a", timing_dir=d / "runs_timing")
+    # The timing folder holds max_rules = 5 runs: passing it as a max_rules folder duplicates them.
+    with pytest.raises(ValueError, match="appears twice"):
+        an.analyze(d / "runs", tmp_path / "b", maxrules_dirs=[d / "runs_timing"])

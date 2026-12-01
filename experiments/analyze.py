@@ -2,6 +2,13 @@
 
     .\\.venv\\Scripts\\python.exe -m experiments.analyze --runs results/runs --out results
 
+Final design (1 Dec), with the rule-cap table:
+
+    .\\.venv\\Scripts\\python.exe -m experiments.analyze --runs results/runs_warmup
+        --out results/analysis_warmup --maxrules results/runs_warmup_maxrules10
+        results/runs_warmup_maxrules20 results/runs_warmup_maxrules50
+        --timing results/runs_warmup_timing
+
 Reads every run folder under --runs and writes, under --out:
 
   tables/metrics_per_run.csv         one row per run, every metric (metrics.run_summary)
@@ -13,7 +20,9 @@ Reads every run folder under --runs and writes, under --out:
   tables/oracle_metrics_per_run.csv  the oracle runs + the control runs they are compared with
   tables/friedman_oracle.csv         } "recovers better": oracle runs vs the control (R0 of the
   tables/wilcoxon_oracle_vs_control.csv }  main trigger), on kappa after / drop / recovery
+  tables/maxrules_per_run.csv        (with --maxrules) runs of the rule-cap analysis
   tables/*.tex                       LaTeX (booktabs) tables for the paper, including
+                                     maxrules.tex (with --maxrules),
                                      rule_survival.tex (H1: fate of rules created after an alarm),
                                      learn_before.tex (kappa before the drift, main trigger) and
                                      recovery_oracle.tex (recovery after it, oracle trigger)
@@ -76,6 +85,58 @@ ORACLE_COMPARED = [
 KEYS = [("stream", "Stream"), ("variant", "Variant")]
 
 
+# Rule-cap analysis (DECISIONS.md: max_rules 5 / 10 / 20 / 50). (column, header, decimals)
+MAXRULES_COLUMNS = [
+    ("mean_kappa_learn_before", "$\\kappa$ before", 3),
+    ("mean_kappa_post", "$\\kappa$ after", 3),
+    ("mean_created_after_drift", "Created", 0),
+    ("mean_frac_new_removed_same_step", "Removed same step", 2),
+    ("mean_frac_new_alive_100", "Alive $\\geq$100", 2),
+    ("us_per_sample", "$\\mu$s/sample", 1),
+]
+
+
+def maxrules_summary(main: pd.DataFrame, maxrules_dirs: list[Path], timing_dir: Path | None,
+                     trigger: str, W: int, H: int, Hc: int,
+                     skip_incomplete: bool) -> pd.DataFrame:
+    """One row per run of the rule-cap analysis.
+
+    The max_rules folders (one per value, e.g. results/runs_warmup_maxrules10) give the runs
+    with more rules; the main runs give max_rules = 5 for the same (stream, variant) pairs.
+    Runtime: the main runs were made in parallel (--jobs 6), so their us_per_sample is NOT
+    comparable and is replaced by the one of the sequential timing run (same stream, variant,
+    seed) from ``timing_dir``, or NaN without it. The max_rules folders were run with --jobs 1.
+    """
+    frames = []
+    for d in maxrules_dirs:
+        print(f"[analyze] max_rules: loading {d} ...")
+        frames.append(m.summarize_runs(m.load_runs(d, skip_incomplete=skip_incomplete),
+                                       W=W, H=H, Hc=Hc))
+    extra = pd.concat(frames, ignore_index=True)
+    extra = extra[extra["trigger"] == trigger]
+    pairs = set(zip(extra["stream"], extra["variant"]))
+    in_pairs = pd.Series([p in pairs for p in zip(main["stream"], main["variant"])],
+                         index=main.index)
+    base = main[(main["trigger"] == trigger) & (main["max_rules"] == m.DEFAULT_MAX_RULES)
+                & in_pairs].copy()
+    base["us_per_sample"] = float("nan")
+    if timing_dir is not None:
+        timing = m.summarize_runs(m.load_runs(timing_dir, skip_incomplete=skip_incomplete),
+                                  W=W, H=H, Hc=Hc)
+        timing = timing[timing["max_rules"] == m.DEFAULT_MAX_RULES]
+        us = {(s, v, k): u for s, v, k, u in
+              zip(timing["stream"], timing["variant"], timing["seed"], timing["us_per_sample"])}
+        base["us_per_sample"] = [us.get(key, float("nan")) for key in
+                                 zip(base["stream"], base["variant"], base["seed"])]
+    both = pd.concat([base, extra], ignore_index=True)
+    dup = both.duplicated(["stream", "variant", "max_rules", "seed"])
+    if dup.any():
+        raise ValueError("the same (stream, variant, max_rules, seed) appears twice in the "
+                         f"max_rules analysis, e.g. {both.loc[dup, 'run_id'].iloc[0]}; "
+                         "is max_rules = 5 also in one of the --maxrules folders?")
+    return both
+
+
 def oracle_set(summary: pd.DataFrame, control: str, trigger: str) -> pd.DataFrame:
     """Oracle runs plus the control (R0) runs of the main trigger, on the streams that have
     oracle runs. There is no R0/oracle run: R0 never changes the model, so R0 with any trigger
@@ -103,9 +164,17 @@ def _write_csv(df: pd.DataFrame, path: Path, written: list[Path]) -> None:
 
 def analyze(runs_dir: Path, out: Path, trigger: str = "adwin", control: str = stats.CONTROL,
             W: int = m.W_DEFAULT, H: int = m.H_DEFAULT, Hc: int = m.HC_DEFAULT,
-            force: bool = False, skip_incomplete: bool = False) -> list[Path]:
-    """Do everything described in the module docstring; return the list of files written."""
+            force: bool = False, skip_incomplete: bool = False,
+            maxrules_dirs: list[Path] | tuple = (), timing_dir: Path | None = None) -> list[Path]:
+    """Do everything described in the module docstring; return the list of files written.
+
+    ``maxrules_dirs`` (optional): run folders with more rules (one per max_rules value); they
+    are put next to the max_rules = 5 runs of ``runs_dir`` in maxrules.tex / maxrules_per_run.csv.
+    ``timing_dir`` (optional): the sequential timing runs, source of us/sample for max_rules = 5.
+    """
     runs_dir, out = Path(runs_dir), Path(out)
+    if timing_dir and not maxrules_dirs:
+        raise ValueError("--timing is only used by the max_rules table: pass --maxrules too")
     existing = _existing_outputs(out)
     if existing and not force:
         raise FileExistsError(
@@ -264,6 +333,21 @@ def analyze(runs_dir: Path, out: Path, trigger: str = "adwin", control: str = st
     else:
         print("[analyze] no oracle runs: recovery_oracle.tex not written")
 
+    # ---- 5b. rule cap: max_rules = 5 next to the folders with more rules --------------------
+    if maxrules_dirs:
+        mr = maxrules_summary(summary, [Path(p) for p in maxrules_dirs],
+                              Path(timing_dir) if timing_dir else None, trigger, W, H, Hc,
+                              skip_incomplete)
+        _write_csv(mr, tdir / "maxrules_per_run.csv", written)
+        text = tables.columns_table(
+            mr, KEYS + [("max_rules", "Max rules")], MAXRULES_COLUMNS,
+            f"Effect of the rule cap ({trigger} runs): Cohen's $\\kappa$ over the {m.LEARN_LEN} "
+            f"samples before and the {m.POST_LEN} samples after the drift, rules created in the "
+            f"{m.STRUCT_LEN} samples after the drift, share of them deleted in the step they were "
+            f"created and share alive {m.ALIVE_AFTER} samples later, and runtime per sample from "
+            f"sequential runs (mean $\\pm$ std over seeds).", "tab:maxrules")
+        written.append(tables.write_table(text, tdir / "maxrules.tex", force))
+
     # ---- 6. figures per stream -------------------------------------------------------------
     for stream in streams:
         print(f"[analyze] figures for {stream} ...")
@@ -301,9 +385,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--force", action="store_true", help="replace existing outputs")
     parser.add_argument("--skip-incomplete", action="store_true",
                         help="skip run folders without summary.json instead of failing")
+    parser.add_argument("--maxrules", type=Path, nargs="+", default=(),
+                        help="run folders with more rules, e.g. results/runs_warmup_maxrules10 "
+                             "results/runs_warmup_maxrules20 ...; adds maxrules.tex")
+    parser.add_argument("--timing", type=Path, default=None,
+                        help="sequential timing runs (results/runs_warmup_timing): us/sample "
+                             "for max_rules = 5 in maxrules.tex")
     args = parser.parse_args(argv)
     analyze(args.runs, args.out, args.trigger, args.control, args.W, args.H, args.Hc,
-            args.force, args.skip_incomplete)
+            args.force, args.skip_incomplete, args.maxrules, args.timing)
     return 0
 
 
