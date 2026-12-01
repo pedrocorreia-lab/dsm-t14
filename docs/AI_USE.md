@@ -40,3 +40,6 @@ This feeds the mandatory AI-use statement.
 - 2026-12-01 · Protocol (Pedro) · After the professor's feedback, Claude Code committed the M8 report, compared
   warmup vs global scaling with R0 on seeds 100–104 (values outside [0,1], rule-creation rate, kappa), found that
   Elec2's `date` breaks warmup scaling (added `drop_date` + test), and drafted the Phase 1 decisions; the group decides.
+- 2026-12-01 · Protocol (Pedro) · Claude Code applied the Phase 1 amendments (elec2 keeps `date` in the global
+  reference, `--out` folders named by scaling) and ran the Phase 2 step-0 diagnostics: rule-creation branches,
+  a two-Gaussian sanity check and a reproduction of the upstream Safe results (scripts in paper/supplementary/diagnostics/).
