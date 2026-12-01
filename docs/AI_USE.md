@@ -19,3 +19,5 @@ This feeds the mandatory AI-use statement.
   (kappa-based drop/recovery with "not learned", learning-before vs oracle recovery tables and tests,
   max_rules table), a second fake result set with hand-computed kappa values, and a 50x faster
   `rule_survival`; checked end to end on small real runs of the m6-protocol runner (scratch copy).
+- 2026-12-01 · WS-C (Ana) · Claude Code re-checked PR #1 (WS-A) at `d6905b7` (merge no longer counted as an
+  activation): baseline untouched, 70 tests pass in a scratch export; updated `review_PR1_WS-A.md` (not committed).
