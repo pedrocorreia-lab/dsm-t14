@@ -79,7 +79,12 @@ def test_mve_all_is_the_mve_plus_r2_r3_r4():
 
 def test_full_matches_the_protocol():
     cfg, specs = _runs("full")
-    assert {s["stream"] for s in specs} == set(STREAM_NAMES)
+    # full.yaml is the M6/M8 design (740 runs) with the 7 original streams. Streams added later
+    # (gaussian_*, 2026-12-01) belong to the reduced design of Phase 4, not to this file.
+    original = {"sea_abrupt", "agrawal_abrupt", "agrawal_gradual", "sea_recurring",
+                "rbf_incremental", "sea_none", "elec2"}
+    assert original <= set(STREAM_NAMES)
+    assert {s["stream"] for s in specs} == original
     assert sorted({s["seed"] for s in specs}) == list(range(1, 11))
     assert {s["variant"] for s in specs} == set(VARIANTS)
     with_points = {"sea_abrupt", "agrawal_abrupt", "agrawal_gradual", "sea_recurring"}

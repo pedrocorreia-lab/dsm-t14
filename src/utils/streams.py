@@ -49,6 +49,12 @@ SCALINGS = ["global", "warmup"]
 #   warmup_n: number of initial rows used to fit the min-max scaler when scaling="warmup".
 COMMON_DEFAULTS = {"warmup_n": 500}
 
+# Shared defaults of the Gaussian-cluster streams (see gaussian_concepts()).
+_GAUSSIAN_DEFAULTS = {
+    "n_clusters": 4, "n_features": 2, "cluster_std": 0.08, "min_separation": 0.3,
+    "flip_fraction": 0.5,
+}
+
 # Default construction parameters of each stream. They can be overridden from the experiment
 # config through ``make_stream(..., params={...})``; unknown keys are rejected.
 # The SEA pair 0 -> 2 is the one written in docs/TASKS.md (it changes about 7.5% of the labels;
@@ -70,6 +76,12 @@ STREAM_DEFAULTS: dict[str, dict] = {
     # 2000 and dominates every distance in the model. Default False keeps the stream as in the
     # upstream script; the decision to drop it is recorded in docs/DECISIONS.md (2026-12-01).
     "elec2": {"drop_date": False},
+    # Gaussian-cluster streams (added 2026-12-01, Phase 2). The baseline cannot learn SEA or
+    # Agrawal (kappa ~ 0 before the drift, see docs/DECISIONS.md), but it does learn data made
+    # of well-separated groups. See gaussian_concepts() for the construction.
+    "gaussian_abrupt": dict(_GAUSSIAN_DEFAULTS),
+    "gaussian_gradual": {**_GAUSSIAN_DEFAULTS, "width": 1000},
+    "gaussian_recurring": dict(_GAUSSIAN_DEFAULTS),
 }
 
 STREAM_NAMES = list(STREAM_DEFAULTS)
@@ -243,6 +255,70 @@ def _build_rbf_incremental(seed, n, p):
     return X, y, 2, [], "incremental"
 
 
+def gaussian_concepts(
+    seed: int, n: int, p: dict
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Features and the labels of BOTH concepts for the Gaussian-cluster streams.
+
+    Construction (all random choices come from generators seeded with ``seed``):
+    * ``n_clusters`` centres drawn uniformly in [0.15, 0.85]^d, redrawn until every pair is at
+      least ``min_separation`` apart (Euclidean), so the groups are clearly separated.
+    * Each row picks a cluster uniformly at random and adds N(0, cluster_std^2) noise per
+      feature. P(x) is the same for the whole stream.
+    * Concept A: cluster c has class c % 2 (two classes, alternating, so classes are balanced).
+    * Concept B: the class of ``flip_fraction`` of the clusters of EACH class is swapped (with
+      4 clusters and 0.5: one class-0 and one class-1 cluster). Class balance is kept, so the
+      majority class does not change and a majority-class predictor cannot hide the drift;
+      about ``flip_fraction`` of the labels change.
+    Returns X (n, d), y under concept A, y under concept B, and the cluster index of each row.
+    """
+    k, d = int(p["n_clusters"]), int(p["n_features"])
+    if k < 2 or k % 2:
+        raise ValueError(f"n_clusters must be even and >= 2, got {k}")
+    if not 0 < p["flip_fraction"] <= 1:
+        raise ValueError(f"flip_fraction must be in (0, 1], got {p['flip_fraction']}")
+    rng_c = np.random.default_rng([seed, 0])   # centres
+    for _ in range(10_000):
+        C = rng_c.uniform(0.15, 0.85, size=(k, d))
+        dist = np.sqrt(((C[:, None, :] - C[None, :, :]) ** 2).sum(-1))
+        if dist[np.triu_indices(k, 1)].min() >= p["min_separation"]:
+            break
+    else:
+        raise ValueError("could not place the cluster centres; lower min_separation")
+    rng_x = np.random.default_rng([seed, 1])   # rows
+    cluster = rng_x.integers(0, k, size=n)
+    X = C[cluster] + rng_x.normal(0.0, float(p["cluster_std"]), size=(n, d))
+    label_a = np.arange(k) % 2
+    label_b = label_a.copy()
+    rng_f = np.random.default_rng([seed, 2])   # which clusters flip
+    n_flip = max(1, int(round(p["flip_fraction"] * k / 2)))
+    for c in (0, 1):
+        members = np.flatnonzero(label_a == c)
+        label_b[rng_f.permutation(members)[:n_flip]] ^= 1
+    return X, label_a[cluster], label_b[cluster], cluster
+
+
+def _build_gaussian_abrupt(seed, n, p):
+    X, ya, yb, _ = gaussian_concepts(seed, n, p)
+    d = n // 2
+    return X, np.where(np.arange(n) >= d, yb, ya), 2, [d], "abrupt"
+
+
+def _build_gaussian_gradual(seed, n, p):
+    X, ya, yb, _ = gaussian_concepts(seed, n, p)
+    d = n // 2
+    rng = np.random.default_rng([seed, 3])     # coin flips of the transition
+    use_b = rng.random(n) < gradual_probability(n, d, int(p["width"]))
+    return X, np.where(use_b, yb, ya), 2, [d], "gradual"
+
+
+def _build_gaussian_recurring(seed, n, p):
+    X, ya, yb, _ = gaussian_concepts(seed, n, p)
+    d1, d2 = n // 3, 2 * n // 3
+    t = np.arange(n)
+    return X, np.where((t >= d1) & (t < d2), yb, ya), 2, [d1, d2], "recurring"
+
+
 def _build_elec2(seed, n, p):
     # Real data: the seed has no effect (it is only recorded), drift points are unknown.
     # river downloads the file (about 3 MB) the first time it is used.
@@ -264,6 +340,9 @@ _BUILDERS = {
     "agrawal_gradual": _build_agrawal_gradual,
     "rbf_incremental": _build_rbf_incremental,
     "elec2": _build_elec2,
+    "gaussian_abrupt": _build_gaussian_abrupt,
+    "gaussian_gradual": _build_gaussian_gradual,
+    "gaussian_recurring": _build_gaussian_recurring,
 }
 
 
