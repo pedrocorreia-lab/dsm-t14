@@ -116,6 +116,63 @@ def test_fails_loudly_when_no_random_run_ever_fired(tmp_path):
         an.analyze(d / "runs", d, trigger="random")
 
 
+@pytest.fixture(scope="module")
+def analysed_protocol(tmp_path_factory):
+    """The final-design fake set (warm-up, oracle runs, max_rules and timing folders)."""
+    d = tmp_path_factory.mktemp("proto_results")
+    fk.make_protocol_results(d)
+    written = an.analyze(d / "runs", d / "out")
+    return d, written
+
+
+def test_learn_before_and_oracle_outputs_are_written(analysed_protocol):
+    d, written = analysed_protocol
+    names = {p.relative_to(d / "out").as_posix() for p in written}
+    for expected in ["tables/learn_before.tex", "tables/recovery_oracle.tex",
+                     "tables/oracle_metrics_per_run.csv", "tables/friedman_oracle.csv",
+                     "tables/wilcoxon_oracle_vs_control.csv", "tables/kappa.tex",
+                     "tables/mean_k_recovery_time.tex", "tables/wilcoxon_k_recovery.tex",
+                     "figures/kappa_shift_abrupt.pdf", "figures/kappa_oracle_shift_abrupt.pdf"]:
+        assert expected in names, expected
+
+
+def test_oracle_set_is_oracle_runs_plus_the_r0_control(analysed_protocol):
+    d, _ = analysed_protocol
+    orc = pd.read_csv(d / "out" / "tables" / "oracle_metrics_per_run.csv")
+    assert set(zip(orc["variant"], orc["trigger"])) == {
+        ("R0", "adwin"), ("R1", "oracle"), ("R2", "oracle")}
+    assert set(orc["stream"]) == {"shift_abrupt"}          # flat_abrupt has no oracle runs
+    row = orc[(orc["variant"] == "R1") & (orc["seed"] == 1)].iloc[0]
+    assert row["mean_kappa_post"] == pytest.approx(0.68)    # see test_analysis_kappa.py
+    assert row["mean_kappa_learn_before"] == pytest.approx(0.8)   # = R0 before the drift
+
+
+def test_oracle_statistics_against_r0(analysed_protocol):
+    d, _ = analysed_protocol
+    pw = pd.read_csv(d / "out" / "tables" / "wilcoxon_oracle_vs_control.csv")
+    assert set(pw["variant"]) == {"R1", "R2"}
+    row = pw[(pw["metric"] == "mean_kappa_post") & (pw["variant"] == "R1")].iloc[0]
+    # 3 seeds, R1 better than R0 on every one: smallest two-sided p is 0.25, |delta| = 1.
+    assert row["p"] == pytest.approx(0.25) and abs(row["cliffs_delta"]) == 1.0
+
+
+def test_learn_before_shows_the_cost_of_reacting_to_a_false_alarm(analysed_protocol):
+    d, _ = analysed_protocol
+    per_run = pd.read_csv(d / "out" / "tables" / "metrics_per_run.csv").set_index("run_id")
+    before = lambda v, t: per_run.loc[fk.run_id_of("shift_abrupt", 1, v, t),
+                                      "mean_kappa_learn_before"]
+    assert before("R1", "adwin") == pytest.approx(0.6)
+    assert before("R0", "adwin") == pytest.approx(0.8) == before("R1", "oracle")
+    text = (d / "out" / "tables" / "learn_before.tex").read_text(encoding="utf-8")
+    assert "shift\\_abrupt & R1 & 0.600 $\\pm$ 0.000" in text
+
+
+def test_no_oracle_runs_means_no_oracle_outputs(analysed):
+    d, written = analysed
+    names = {p.name for p in written}
+    assert "recovery_oracle.tex" not in names and "friedman_oracle.csv" not in names
+
+
 def test_command_line_on_a_minimal_result_set(tmp_path, capsys):
     # Like mve.yaml: one stream, baseline + R0 + R1. Too few variants for Friedman and too few
     # streams for the across-stream test: both are skipped with a message, not with a crash.

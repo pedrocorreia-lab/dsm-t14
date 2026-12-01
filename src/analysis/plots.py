@@ -10,6 +10,7 @@ styles are there so the curves can still be told apart in a black-and-white prin
 
 from __future__ import annotations
 
+import warnings
 from pathlib import Path
 
 import matplotlib
@@ -81,8 +82,13 @@ def _runs_of(runs: list[m.Run], stream: str) -> list[m.Run]:
         raise ValueError(f"no runs for stream '{stream}'")
     if len({r.n for r in selected}) != 1:
         raise ValueError(f"stream '{stream}': runs have different lengths")
-    if len({r.trigger for r in selected if r.variant != "baseline"}) > 1:
-        raise ValueError(f"stream '{stream}': runs of several triggers; pass one trigger only")
+    # Each curve is one variant averaged over seeds, so a (variant, seed) pair may appear only
+    # once: e.g. R1/adwin and R1/oracle together would be averaged into one wrong curve. Mixing
+    # triggers ACROSS variants is allowed on purpose (oracle figure: R1-R4/oracle + R0/adwin).
+    pairs = [(r.variant, r.seed) for r in selected]
+    if len(pairs) != len(set(pairs)):
+        raise ValueError(f"stream '{stream}': some variant appears twice for the same seed "
+                         f"(runs of several triggers?); pass one run per variant and seed")
     return selected
 
 
@@ -103,13 +109,16 @@ def _legend_above(ax, ncol: int = 3) -> None:
 # ----------------------------------------------------------------------------------------------
 def plot_accuracy_around_drift(runs: list[m.Run], stream: str, out: Path, W: int = m.W_DEFAULT,
                                drift_index: int = 0, before: int = 1000, after: int = 2500,
-                               force: bool = False) -> Path:
-    """Sliding-window accuracy of every variant: mean over seeds (line) +/- one standard
-    deviation between seeds (band). The x axis is "samples since the drift"; the drift is the
-    vertical line at 0. Alarm positions of all seeds are the small ticks at the bottom.
+                               force: bool = False, metric: str = "accuracy") -> Path:
+    """Sliding-window accuracy (or Cohen's kappa, ``metric="kappa"``) of every variant: mean
+    over seeds (line) +/- one standard deviation between seeds (band). The x axis is "samples
+    since the drift"; the drift is the vertical line at 0. Alarm positions of all seeds are the
+    small ticks at the bottom.
 
     On a stream without known drift points the whole stream is drawn against t.
     """
+    if metric not in ("accuracy", "kappa"):
+        raise ValueError(f"metric must be 'accuracy' or 'kappa', not {metric!r}")
     selected = _runs_of(runs, stream)
     n = selected[0].n
     drifts = selected[0].drift_points
@@ -127,9 +136,17 @@ def plot_accuracy_around_drift(runs: list[m.Run], stream: str, out: Path, W: int
         groups = _by_variant(selected)
         for row, (variant, vruns) in enumerate(groups.items()):
             style = _style(variant)
-            acc = np.vstack([m.windowed_accuracy(r.correct, W)[lo:hi] for r in vruns])
-            # NaN only where the window does not fit yet (t < W-1), the same for every seed.
-            mean, std = acc.mean(axis=0), acc.std(axis=0)
+            if metric == "accuracy":
+                acc = np.vstack([m.windowed_accuracy(r.correct, W)[lo:hi] for r in vruns])
+                # NaN only where the window does not fit yet (t < W-1), the same for every seed.
+                mean, std = acc.mean(axis=0), acc.std(axis=0)
+            else:
+                acc = np.vstack([m.windowed_kappa(r.y, r.y_hat, W)[lo:hi] for r in vruns])
+                # Kappa can also be NaN where a window holds one class only (p_e = 1), in some
+                # seeds and not in others: average over the seeds where it is defined.
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", RuntimeWarning)
+                    mean, std = np.nanmean(acc, axis=0), np.nanstd(acc, axis=0)
             ax.fill_between(x, mean - std, mean + std, color=style["color"], alpha=0.18,
                             linewidth=0)
             ax.plot(x, mean, color=style["color"], linestyle=style["linestyle"], label=variant)
@@ -142,7 +159,7 @@ def plot_accuracy_around_drift(runs: list[m.Run], stream: str, out: Path, W: int
         if drifts:
             ax.axvline(0, color="#0b0b0b", linewidth=0.8)
         ax.set_xlabel(xlabel)
-        ax.set_ylabel(f"Accuracy (window {W})")
+        ax.set_ylabel(f"{'Accuracy' if metric == 'accuracy' else 'Kappa'} (window {W})")
         ax.set_xlim(x[0], x[-1])
         # Keep the bottom 18% of the plot free of curves: that strip holds the alarm ticks.
         ymin, ymax = ax.get_ylim()

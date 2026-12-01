@@ -10,10 +10,19 @@ Reads every run folder under --runs and writes, under --out:
   tables/friedman_within_streams.csv Friedman test + average ranks, per stream and metric
   tables/wilcoxon_vs_control.csv     Wilcoxon + Holm + Cliff's delta against the control
   tables/friedman_across_streams.csv Friedman over the stream means + ranks + CD, per metric
+  tables/oracle_metrics_per_run.csv  the oracle runs + the control runs they are compared with
+  tables/friedman_oracle.csv         } "recovers better": oracle runs vs the control (R0 of the
+  tables/wilcoxon_oracle_vs_control.csv }  main trigger), on kappa after / drop / recovery
   tables/*.tex                       LaTeX (booktabs) tables for the paper, including
-                                     rule_survival.tex (H1: fate of rules created after an alarm)
-  figures/*.pdf                      accuracy around the drift, number of rules, churn,
-                                     recovery box plots (per stream), critical-difference diagram
+                                     rule_survival.tex (H1: fate of rules created after an alarm),
+                                     learn_before.tex (kappa before the drift, main trigger) and
+                                     recovery_oracle.tex (recovery after it, oracle trigger)
+  figures/*.pdf                      kappa and accuracy around the drift, number of rules, churn,
+                                     recovery box plots (per stream), kappa around the drift
+                                     for the oracle runs, critical-difference diagrams
+
+Kappa is the main metric since 1 Dec (docs/DECISIONS.md); the accuracy versions stay as
+secondary outputs.
 
 The CSV files contain ALL runs. The comparisons between variants (statistics, LaTeX tables,
 figures) use one trigger only (--trigger, default adwin) plus the baseline, because mixing
@@ -36,6 +45,15 @@ from src.analysis import plots, stats, tables
 # Metrics that are compared between variants: (column of metrics_per_run, higher is better?,
 # decimals in the LaTeX table, caption).
 COMPARED = [
+    # Main metrics since 1 Dec (kappa, DECISIONS.md); the accuracy versions stay as secondary.
+    ("kappa", True, 3, "Cohen's $\\kappa$ after the warm-up (mean $\\pm$ std over seeds)."),
+    ("mean_kappa_post", True, 3,
+     "Cohen's $\\kappa$ over the 2000 samples after the drift (mean $\\pm$ std over seeds)."),
+    ("mean_k_drop", False, 3,
+     "Drop of windowed $\\kappa$ after the drift (mean $\\pm$ std over seeds)."),
+    ("mean_k_recovery_time", False, 0,
+     "Recovery time on windowed $\\kappa$ in samples (threshold $0.9L$; mean $\\pm$ std over "
+     "seeds; censored runs enter as lower bounds)."),
     ("accuracy", True, 3, "Prequential accuracy (mean $\\pm$ std over seeds)."),
     ("mean_recovery_time", False, 0,
      "Recovery time in samples (mean $\\pm$ std over seeds; censored runs enter as lower bounds)."),
@@ -46,6 +64,27 @@ COMPARED = [
      "Accuracy change after a false alarm (mean $\\pm$ std over seeds)."),
     ("us_per_sample", False, 1, "Runtime per sample in microseconds (mean $\\pm$ std over seeds)."),
 ]
+
+# "Recovers better after the drift": compared on the ORACLE runs, where every response fires
+# exactly at the drift point, so before the drift each oracle run is the R0 run (DECISIONS.md).
+# (column, higher is better?, header, decimals)
+ORACLE_COMPARED = [
+    ("mean_kappa_post", True, "$\\kappa$ after", 3),
+    ("mean_k_drop", False, "$\\kappa$ drop", 3),
+    ("mean_k_recovery_time", False, "Recovery", 0),
+]
+KEYS = [("stream", "Stream"), ("variant", "Variant")]
+
+
+def oracle_set(summary: pd.DataFrame, control: str, trigger: str) -> pd.DataFrame:
+    """Oracle runs plus the control (R0) runs of the main trigger, on the streams that have
+    oracle runs. There is no R0/oracle run: R0 never changes the model, so R0 with any trigger
+    is the same model, and its runs of the main trigger serve as the paired control (same
+    stream and seed)."""
+    is_oracle = summary["trigger"] == "oracle"
+    streams = set(summary.loc[is_oracle, "stream"])
+    ctrl = (summary["variant"] == control) & (summary["trigger"] == trigger)
+    return summary[(is_oracle | ctrl) & summary["stream"].isin(streams)]
 
 
 def _existing_outputs(out: Path) -> list[Path]:
@@ -154,9 +193,9 @@ def analyze(runs_dir: Path, out: Path, trigger: str = "adwin", control: str = st
                    "cd": res["cd"]}
             row.update({f"rank_{v}": float(r) for v, r in res["ranks"].items()})
             across_rows.append(row)
-            if metric == "accuracy":
+            if metric in ("kappa", "accuracy"):
                 written.append(plots.plot_cd_diagram(res["ranks"], res["nemenyi"],
-                                                     fdir / "cd_accuracy.pdf", force))
+                                                     fdir / f"cd_{metric}.pdf", force))
         else:
             print(f"[analyze] across-stream test skipped for {metric}: needs >= 2 streams with "
                   f">= 3 variants, found {matrix.shape[0]} stream(s) x {matrix.shape[1]} variant(s)")
@@ -165,18 +204,71 @@ def analyze(runs_dir: Path, out: Path, trigger: str = "adwin", control: str = st
                    tdir / "friedman_within_streams.csv", written)
         pairwise = pd.concat(pairwise_all, ignore_index=True)
         _write_csv(pairwise, tdir / "wilcoxon_vs_control.csv", written)
-        rec = pairwise[pairwise["metric"] == "mean_recovery_time"]
-        if len(rec):
-            text = tables.pairwise_table(
-                rec, f"Recovery time: Wilcoxon signed-rank test against {control} "
-                     f"(Holm-corrected).", "tab:wilcoxon_recovery", decimals=0)
-            written.append(tables.write_table(text, tdir / "wilcoxon_recovery.tex", force))
+        for metric, name, what in (("mean_k_recovery_time", "wilcoxon_k_recovery",
+                                    "Recovery time on windowed $\\kappa$"),
+                                   ("mean_recovery_time", "wilcoxon_recovery", "Recovery time")):
+            rec = pairwise[pairwise["metric"] == metric]
+            if len(rec):
+                text = tables.pairwise_table(
+                    rec, f"{what}: Wilcoxon signed-rank test against {control} "
+                         f"(Holm-corrected).", f"tab:{name}", decimals=0)
+                written.append(tables.write_table(text, tdir / f"{name}.tex", force))
     if across_rows:
         _write_csv(pd.DataFrame(across_rows), tdir / "friedman_across_streams.csv", written)
 
-    # ---- 5. figures per stream -------------------------------------------------------------
+    # ---- 5. "learns better before the drift" vs "recovers better after it" ----------------
+    # Before: kappa over the 1000 samples before the drift, in the runs of the main trigger
+    # (ADWIN also fires before the drift, so the responses change the model there too).
+    drifting = sel[sel["n_drifts"] > 0]
+    if drifting["mean_kappa_learn_before"].notna().any():
+        text = tables.columns_table(
+            drifting, KEYS,
+            [("mean_kappa_learn_before", "$\\kappa$ before", 3), ("n_alarms", "Alarms", 1),
+             ("mean_detection_delay", "Delay", 0)],
+            f"Learning before the drift ({trigger} runs): Cohen's $\\kappa$ over the "
+            f"{m.LEARN_LEN} samples before the drift, number of alarms per run and detection "
+            f"delay (mean $\\pm$ std over seeds).", "tab:learn_before")
+        written.append(tables.write_table(text, tdir / "learn_before.tex", force))
+    # After: oracle runs, where the response fires exactly at the drift point.
+    orc = oracle_set(summary[~summary["run_id"].isin(never_fired)], control, trigger)
+    if (orc["trigger"] == "oracle").any():
+        _write_csv(orc, tdir / "oracle_metrics_per_run.csv", written)
+        text = tables.columns_table(
+            orc, KEYS,
+            [(c, h, dec) for c, _, h, dec in ORACLE_COMPARED]
+            + [("n_k_censored", "Censored", 1), ("mean_kappa_learn_before", "$\\kappa$ before", 3)],
+            f"Recovery after the drift with the oracle trigger (responses fire exactly at the "
+            f"drift; {control} = no response, from its {trigger} runs). Mean $\\pm$ std over "
+            f"seeds; censored recoveries enter as lower bounds.", "tab:recovery_oracle")
+        written.append(tables.write_table(text, tdir / "recovery_oracle.tex", force))
+        o_streams = sorted(s for s in orc["stream"].unique()
+                           if control in set(orc.loc[orc["stream"] == s, "variant"])
+                           and orc.loc[orc["stream"] == s, "variant"].nunique() >= 2)
+        fr_o, pw_o = [], []
+        for metric, higher, _, _ in ORACLE_COMPARED:
+            if o_streams:
+                fr, pw = stats.compare_within_streams(orc, metric, higher, control,
+                                                      streams=o_streams)
+                fr_o.append(fr)
+                pw_o.append(pw)
+        if fr_o:
+            _write_csv(pd.concat(fr_o, ignore_index=True), tdir / "friedman_oracle.csv", written)
+            _write_csv(pd.concat(pw_o, ignore_index=True),
+                       tdir / "wilcoxon_oracle_vs_control.csv", written)
+        orc_ids = set(orc["run_id"])
+        orc_runs = [r for r in runs if r.run_id in orc_ids]
+        for stream in sorted(orc["stream"].unique()):
+            written.append(plots.plot_accuracy_around_drift(
+                orc_runs, stream, fdir / f"kappa_oracle_{stream}.pdf", W=W, force=force,
+                metric="kappa"))
+    else:
+        print("[analyze] no oracle runs: recovery_oracle.tex not written")
+
+    # ---- 6. figures per stream -------------------------------------------------------------
     for stream in streams:
         print(f"[analyze] figures for {stream} ...")
+        written.append(plots.plot_accuracy_around_drift(
+            sel_runs, stream, fdir / f"kappa_{stream}.pdf", W=W, force=force, metric="kappa"))
         written.append(plots.plot_accuracy_around_drift(
             sel_runs, stream, fdir / f"accuracy_{stream}.pdf", W=W, force=force))
         written.append(plots.plot_n_rules(sel_runs, stream, fdir / f"n_rules_{stream}.pdf",
