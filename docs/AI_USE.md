@@ -37,3 +37,6 @@ This feeds the mandatory AI-use statement.
   (`random_never_fired`, left out of the comparisons) and added the H1 table `rule_survival.tex` (+ tests).
 - 2026-11-27 · WS-A (Pedro) · Claude Code ran mve.yaml and the new mve_all.yaml (baseline + R0-R4, sea_abrupt,
   5 seeds), ran the analysis, and drafted the M8 progress report from those results.
+- 2026-12-01 · Protocol (Pedro) · After the professor's feedback, Claude Code committed the M8 report, compared
+  warmup vs global scaling with R0 on seeds 100–104 (values outside [0,1], rule-creation rate, kappa), found that
+  Elec2's `date` breaks warmup scaling (added `drop_date` + test), and drafted the Phase 1 decisions; the group decides.

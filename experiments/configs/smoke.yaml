@@ -7,7 +7,7 @@
 # in mve/full, but with n=1000, so they must not sit in results/runs.
 
 name: smoke
-scaling: global          # open decision (CLAUDE.md section 6): global | warmup
+scaling: warmup          # main setting since 2026-12-01 (docs/DECISIONS.md)
 n: 1000
 seeds: [1]
 streams: [sea_abrupt]    # drift at t = 500

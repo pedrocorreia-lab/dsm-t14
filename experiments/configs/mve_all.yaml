@@ -7,7 +7,7 @@
 # have exactly the same settings, so they are skipped and only R2-R4 are computed.
 
 name: mve_all
-scaling: global          # open decision (CLAUDE.md section 6): global | warmup
+scaling: global          # kept global on purpose: reproduces the M8 report (main setting is warmup, docs/DECISIONS.md 2026-12-01)
 n: 10000
 seeds: [1, 2, 3, 4, 5]
 streams: [sea_abrupt]    # drift at t = 5000

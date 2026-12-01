@@ -3,7 +3,7 @@
 #   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/mve.yaml
 
 name: mve
-scaling: global          # open decision (CLAUDE.md section 6): global | warmup
+scaling: global          # kept global on purpose: reproduces the M8 report (main setting is warmup, docs/DECISIONS.md 2026-12-01)
 n: 10000
 seeds: [1, 2, 3, 4, 5]
 streams: [sea_abrupt]    # drift at t = 5000

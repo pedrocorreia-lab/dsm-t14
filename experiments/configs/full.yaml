@@ -8,7 +8,7 @@
 # (copy this file, change "seeds" and "name"); never on the seeds below.
 
 name: full
-scaling: global          # open decision (CLAUDE.md section 6): global | warmup
+scaling: warmup          # decided 2026-12-01 (docs/DECISIONS.md); global = reproduction reference only
 n: 10000
 seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
@@ -41,6 +41,7 @@ stream_params:
   agrawal_abrupt: {function_a: 0, function_b: 2}
   agrawal_gradual: {function_a: 0, function_b: 2, width: 1000}
   rbf_incremental: {change_speed: 0.0001}
+  elec2: {drop_date: true}   # 2026-12-01: `date` is a time stamp; explodes under warmup scaling
 
 trigger_params:
   adwin: {delta: 0.002}
