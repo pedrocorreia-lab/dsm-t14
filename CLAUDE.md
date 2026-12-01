@@ -128,7 +128,8 @@ Details per workstream: `docs/TASKS.md`.
   `elec2` without the `date` feature.
 - Closed 2026-12-01 (Phase 2): "concept learned" criterion; H1 on `sea_abrupt`/`agrawal_abrupt`,
   H2/H3 on `gaussian_*` (label swap) and `gaussian_shift_*` (groups move: needs new rules).
-- Still open (ask the user, do not decide silently): the final, reduced experimental design.
+- Closed 2026-12-01 (Phase 4): final design `full_v2*.yaml` and the recovery-metric definitions
+  (kappa-based, frozen before the final runs). Nothing is open; any change goes to docs/DECISIONS.md.
 
 ## 7. Environment and commands (Windows / PowerShell; on macOS use `.venv/bin/python`)
 
