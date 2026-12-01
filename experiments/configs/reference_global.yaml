@@ -1,0 +1,32 @@
+# Reference for reproduction (supervisor feedback): the ORIGINAL scaling, min-max over the
+# whole stream (it uses future data), kept only to compare with the upstream setting.
+# Baseline and R0 only; its own folder, because the run_ids are the same as in main.yaml.
+#
+#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/reference_global.yaml
+
+name: reference_global
+out: results/runs_global
+scaling: global
+n: 10000
+seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+
+streams: [blobs_swap, sea_abrupt, agrawal_abrupt]
+
+arms:
+  - {variants: [baseline], triggers: [none]}
+  - {variants: [R0], triggers: [adwin]}
+
+measure_memory: false
+random_trigger_seed_offset: 1000
+
+stream_params:
+  blobs_swap: {sd: 0.05}
+  sea_abrupt: {variant_a: 0, variant_b: 2}
+  agrawal_abrupt: {function_a: 0, function_b: 2}
+
+trigger_params:
+  adwin: {delta: 0.002}
+
+model_params:
+  baseline: {}
+  R0: {}

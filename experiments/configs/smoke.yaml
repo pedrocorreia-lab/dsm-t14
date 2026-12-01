@@ -1,16 +1,18 @@
-# Smoke test: checks in a few seconds that streams, triggers, runner and every model variant
-# fit together. Not for results.
+# Smoke test: checks in about half a minute that streams, triggers, runner and every model
+# variant fit together. Not for results.
 #
-#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/smoke.yaml --out results/smoke_runs
+#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/smoke.yaml
 #
-# Use its own --out folder: its run_ids (e.g. sea_abrupt__s1__baseline__none) are the same as
-# in mve/full, but with n=1000, so they must not sit in results/runs.
+# It writes to its own folder (key "out"): its run_ids are the same as in mve/main/full, but
+# with n=1000. blobs_swap is used because the model learns it and ADWIN fires on it, so the
+# responses R1-R4 are really exercised (on SEA with n=1000 ADWIN never fired).
 
 name: smoke
-scaling: global          # open decision (CLAUDE.md section 6): global | warmup
+out: results/smoke_runs
+scaling: warmup          # main protocol (supervisor feedback, 2026-12-01); global = reference only
 n: 1000
 seeds: [1]
-streams: [sea_abrupt]    # drift at t = 500
+streams: [blobs_swap]    # labels swap at t = 500
 
 arms:
   - {variants: [baseline], triggers: [none]}
@@ -20,13 +22,13 @@ arms:
 measure_memory: true     # also exercises the tracemalloc pass
 random_trigger_seed_offset: 1000
 
-stream_params: {}
+stream_params:
+  blobs_swap: {sd: 0.05}
 trigger_params:
   adwin: {delta: 0.002}
   oracle: {delay: 0}
 
-# Passed as-is to make_model(variant, ..., params). Key names as accepted by WS-A's
-# make_model (src/proposed/factory.py); values are the defaults of docs/TASKS.md.
+# Key names as accepted by WS-A's make_model; values are the defaults of docs/TASKS.md.
 model_params:
   baseline: {}
   R0: {}

@@ -1,0 +1,58 @@
+# Complementary analysis (supervisor feedback): the same runs with max_rules = 20, to see
+# what the rule cap does. In tuning-seed checks the model learned the blobs concept with 20
+# rules on every seed, but not always with 5. About 2.2 ms per sample: about 4 h with --jobs 1.
+#
+# Prioritised set (supervisor feedback, 2026-12-01): only the runs that answer the research
+# question. blobs_* = streams the model learns before the drift (recovery is measurable,
+# H2/H3 by drift type); blobs_none = false alarms on a model that has learned something;
+# agrawal_abrupt = the model does NOT learn the concept (majority class), the H1 case.
+# Final seeds 1-10; tuning only on seeds >= 100, never here.
+# Run on the reference machine only, with --jobs 1 when us_per_sample matters.
+#
+#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/main_cap20.yaml --dry-run
+
+name: main_cap20
+out: results/runs_cap20
+scaling: warmup
+n: 10000
+seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+
+streams:
+  - blobs_swap           # labels swap at n/2
+  - blobs_gradual        # swap with a transition centred at n/2, width 1000
+  - blobs_recurring      # A -> B -> A, drifts at n/3 and 2n/3
+  - blobs_none           # no drift: every alarm is a false alarm
+  - agrawal_abrupt       # function 0 -> 2 at n/2; the model only predicts the majority class
+
+arms:
+  - {variants: [baseline], triggers: [none]}
+  - {variants: [R0, R1, R2, R3, R4], triggers: [adwin]}
+  # oracle (perfect detector) and random (same number of firings as ADWIN, random places)
+  # only where there are known drift points.
+  - variants: [R1, R2, R3, R4]
+    triggers: [oracle, random]
+    streams: [blobs_swap, blobs_gradual, blobs_recurring, agrawal_abrupt]
+
+measure_memory: true
+random_trigger_seed_offset: 1000
+
+# Defaults written out so that config.json records them explicitly.
+stream_params:
+  blobs_swap: {sd: 0.05}
+  blobs_gradual: {sd: 0.05, width: 1000}
+  blobs_recurring: {sd: 0.05}
+  blobs_none: {sd: 0.05}
+  agrawal_abrupt: {function_a: 0, function_b: 2}
+
+trigger_params:
+  adwin: {delta: 0.002}
+  oracle: {delay: 0}
+
+# Key names as accepted by WS-A's make_model; values are the defaults of docs/TASKS.md.
+model_params:
+  baseline: {max_rules: 20}
+  R0: {max_rules: 20}
+  R1: {max_rules: 20, grace_period: 500}
+  R2: {max_rules: 20, prune_window: 500, grace_period: 500}
+  R3: {max_rules: 20, recal_buffer: 200}
+  R4: {max_rules: 20, reset_keep_k: 2, support_decay: 0.99}
