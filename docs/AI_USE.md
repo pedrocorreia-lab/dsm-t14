@@ -11,3 +11,11 @@ This feeds the mandatory AI-use statement.
   their tests; metric definitions and edge cases were proposed by Claude Code and approved by C.
 - 2026-11-27 · WS-C (applied by Pedro, at his request) · Claude Code flagged random runs that never fired
   (`random_never_fired`, left out of the comparisons) and added the H1 table `rule_survival.tex` (+ tests).
+- 2026-11-27 · WS-C (Ana) · Claude Code reinstalled the environment from the lock file (70 tests
+  pass), reviewed PR #1 (WS-A) locally with git, as `gh` is not installed, and ran its tests in a
+  scratch export. It wrote `review_PR1_WS-A.md` (not committed, not published) and proposed the M8
+  analysis plan; no analysis code was changed.
+- 2026-12-01 · WS-C (Ana) · Claude Code implemented the three analysis changes of the frozen protocol
+  (kappa-based drop/recovery with "not learned", learning-before vs oracle recovery tables and tests,
+  max_rules table), a second fake result set with hand-computed kappa values, and a 50x faster
+  `rule_survival`; checked end to end on small real runs of the m6-protocol runner (scratch copy).
