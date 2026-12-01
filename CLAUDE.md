@@ -141,8 +141,12 @@ Details per workstream: `docs/TASKS.md`.
   `requirements.txt` holds the direct dependencies. When a dependency is added, update both files in
   the same commit and tell the user, because everyone must reinstall.
 - Tests: `.\.venv\Scripts\python.exe -m pytest -q`
-- Run experiments: `.\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/mve.yaml`
-- Analyse: `.\.venv\Scripts\python.exe -m experiments.analyze --runs results/runs --out results`
+- Run experiments: `.\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/full.yaml --out results/runs_warmup`
+- Analyse: `.\.venv\Scripts\python.exe -m experiments.analyze --runs results/runs_warmup --out results/warmup`
+- **`--out` folders always name the scaling:** `results/runs_warmup/` (main) and `results/runs_global/`
+  (reproduction reference), analysis in `results/warmup/` and `results/global/`. `results/runs/` holds
+  only the M8 runs (`mve`/`mve_all`, global). Exploration (seeds >= 100) goes to
+  `results/explore_<scaling>/...` or the scratchpad, never into the final folders.
 - Run everything from the repo root (imports rely on it; `pytest.ini` sets `pythonpath = .`).
 - Long runs: print progress, and for anything expected to take more than ~10 minutes tell the user
   first and suggest a reduced run.

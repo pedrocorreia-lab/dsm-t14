@@ -6,3 +6,6 @@ results/runs/
 
 .claude/settings.local.json
 results/runs_index.csv
+results/runs_*/
+results/*_index.csv
+results/explore_*/
