@@ -451,24 +451,3 @@ def test_update_index_ignores_unfinished_runs(tmp_path):
     assert n == 1
     row = pd.read_csv(tmp_path / "runs_index.csv").iloc[0]
     assert row["run_id"] == "sea_abrupt__s1__R0__oracle" and row["variant"] == "R0"
-
-
-def test_config_out_key_sets_the_folder_and_cli_overrides_it(tmp_path, capsys):
-    cfg = yaml.safe_load(_write_config(tmp_path, seeds=[1], streams=["sea_none"],
-                                       arms=[{"variants": ["baseline"], "triggers": ["none"]}]).read_text())
-    cfg["out"] = str(tmp_path / "cap20_runs")
-    path = tmp_path / "with_out.yaml"
-    path.write_text(yaml.safe_dump(cfg))
-
-    assert main(["--config", str(path), "--variants", "baseline"]) == 0
-    assert (tmp_path / "cap20_runs" / "sea_none__s1__baseline__none").is_dir()
-    assert len(pd.read_csv(tmp_path / "cap20_runs_index.csv")) == 1
-
-    assert main(["--config", str(path), "--variants", "baseline", "--out", str(tmp_path / "other")]) == 0
-    assert (tmp_path / "other" / "sea_none__s1__baseline__none").is_dir()
-
-    assert load_config(_write_config(tmp_path))["out"] == "results/runs"   # default
-    cfg["out"] = ""
-    path.write_text(yaml.safe_dump(cfg))
-    with pytest.raises(ValueError, match="out must be"):
-        load_config(path)

@@ -5,13 +5,9 @@
 Options: --dry-run (list the runs, run nothing), --jobs N (parallel processes),
 --variants a,b (only these variants), --force (rewrite existing runs), --out DIR.
 
-The run_id does not contain n, the scaling or the parameters, so two configs that share
-a stream/seed/variant/trigger (e.g. smoke and mve, or max_rules 5 and 20) must write to
-different output folders; the runner refuses to skip an existing run whose settings
-differ. Each config names its own folder with the optional key "out"; --out overrides it.
-
-Optional config key:
-  out                         output folder, relative to the repo root (default results/runs)
+The run_id does not contain n or the parameters, so two configs that share a
+stream/seed/variant/trigger (e.g. smoke and mve) must write to different --out folders;
+the runner refuses to skip an existing run whose settings differ.
 
 Config keys (all required, unknown keys are rejected):
   name                        label stored in every config.json
@@ -55,7 +51,6 @@ CONFIG_KEYS = [
     "name", "scaling", "n", "seeds", "streams", "arms", "measure_memory",
     "random_trigger_seed_offset", "stream_params", "trigger_params", "model_params",
 ]
-OPTIONAL_CONFIG_KEYS = {"out": "results/runs"}
 
 
 def load_config(path: Path) -> dict:
@@ -67,7 +62,7 @@ def load_config(path: Path) -> dict:
     if not isinstance(cfg, dict):
         raise ValueError(f"{path}: the config must be a mapping")
     missing = [k for k in CONFIG_KEYS if k not in cfg]
-    unknown = sorted(set(cfg) - set(CONFIG_KEYS) - set(OPTIONAL_CONFIG_KEYS))
+    unknown = sorted(set(cfg) - set(CONFIG_KEYS))
     if missing or unknown:
         raise ValueError(f"{path}: missing keys {missing}, unknown keys {unknown}")
     if cfg["scaling"] not in SCALINGS:
@@ -76,10 +71,6 @@ def load_config(path: Path) -> dict:
         raise ValueError(f"{path}: seeds, streams and arms must not be empty")
     for key in ["stream_params", "trigger_params", "model_params"]:
         cfg[key] = cfg[key] or {}
-    for key, default in OPTIONAL_CONFIG_KEYS.items():
-        cfg.setdefault(key, default)
-    if not isinstance(cfg["out"], str) or not cfg["out"].strip():
-        raise ValueError(f"{path}: out must be a folder path, got {cfg['out']!r}")
     return cfg
 
 
@@ -180,10 +171,7 @@ def _run_batch(specs: list[dict], jobs: int, done_so_far: int, total: int) -> li
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", required=True, help="YAML file in experiments/configs/")
-    parser.add_argument(
-        "--out", default=None,
-        help="output folder; overrides the config's 'out' (default: results/runs)",
-    )
+    parser.add_argument("--out", default="results/runs", help="output folder (default: results/runs)")
     parser.add_argument("--jobs", type=int, default=1, help="number of parallel processes")
     parser.add_argument("--variants", default=None, help="comma-separated subset of variants to run")
     parser.add_argument("--dry-run", action="store_true", help="list the runs without running them")
@@ -200,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
             parser.error(f"--variants: unknown variant(s) {bad}; expected some of {VARIANTS}")
 
     cfg = load_config(Path(args.config))
-    out_root = Path(args.out if args.out is not None else cfg["out"])
+    out_root = Path(args.out)
     if not out_root.is_absolute():
         out_root = REPO_ROOT / out_root  # relative paths are relative to the repo root
     specs = expand_runs(cfg, only)

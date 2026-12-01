@@ -1,15 +1,12 @@
-# Minimum viable experiment: one abrupt drift on a stream the model learns, five seeds,
-# baseline vs R0 vs R1. Its runs are a subset of main.yaml (same folder, same settings),
-# so running main.yaml afterwards skips them instead of recomputing them.
+# Minimum viable experiment: one abrupt drift, five seeds, baseline vs R0 vs R1.
 #
 #   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/mve.yaml
 
 name: mve
-out: results/runs
-scaling: warmup
+scaling: global          # open decision (CLAUDE.md section 6): global | warmup
 n: 10000
 seeds: [1, 2, 3, 4, 5]
-streams: [blobs_swap]    # labels swap at t = 5000
+streams: [sea_abrupt]    # drift at t = 5000
 
 arms:
   - {variants: [baseline], triggers: [none]}      # the original model, no detector
@@ -18,8 +15,7 @@ arms:
 measure_memory: false
 random_trigger_seed_offset: 1000
 
-stream_params:
-  blobs_swap: {sd: 0.05}
+stream_params: {}
 trigger_params:
   adwin: {delta: 0.002}
 

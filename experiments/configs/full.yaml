@@ -1,5 +1,4 @@
-# Full experiment: every stream, final seeds 1-10, every variant. Lower priority than
-# main.yaml (same folder and settings, so the shared runs are reused, not recomputed).
+# Full experiment: every stream, final seeds 1-10, every variant.
 # Run it on the reference machine only (runtimes must be comparable), e.g. with --jobs 1
 # when us_per_sample matters. Check the size first with --dry-run.
 #
@@ -9,16 +8,11 @@
 # (copy this file, change "seeds" and "name"); never on the seeds below.
 
 name: full
-out: results/runs
-scaling: warmup          # main protocol (supervisor feedback, 2026-12-01)
+scaling: global          # open decision (CLAUDE.md section 6): global | warmup
 n: 10000
 seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
 streams:
-  - blobs_swap           # labels swap at n/2 (the model learns this concept)
-  - blobs_gradual
-  - blobs_recurring
-  - blobs_none
   - sea_abrupt           # drift at n/2
   - agrawal_abrupt       # drift at n/2
   - agrawal_gradual      # transition centred at n/2, width 1000
@@ -34,18 +28,13 @@ arms:
   # so they run only on the synthetic streams that have drift points.
   - variants: [R1, R2, R3, R4]
     triggers: [oracle, random]
-    streams: [blobs_swap, blobs_gradual, blobs_recurring, sea_abrupt, agrawal_abrupt,
-              agrawal_gradual, sea_recurring]
+    streams: [sea_abrupt, agrawal_abrupt, agrawal_gradual, sea_recurring]
 
 measure_memory: true
 random_trigger_seed_offset: 1000
 
 # Defaults written out so that config.json records them explicitly.
 stream_params:
-  blobs_swap: {sd: 0.05}
-  blobs_gradual: {sd: 0.05, width: 1000}
-  blobs_recurring: {sd: 0.05}
-  blobs_none: {sd: 0.05}
   sea_abrupt: {variant_a: 0, variant_b: 2}
   sea_recurring: {variant_a: 0, variant_b: 2}
   sea_none: {variant_a: 0}

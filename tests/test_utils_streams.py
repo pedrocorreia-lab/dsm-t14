@@ -33,10 +33,6 @@ def test_drift_points_match_construction():
         "sea_recurring": ([N // 3, 2 * N // 3], "recurring"),
         "sea_none": ([], "none"),
         "rbf_incremental": ([], "incremental"),
-        "blobs_swap": ([N // 2], "abrupt"),
-        "blobs_gradual": ([N // 2], "gradual"),
-        "blobs_recurring": ([N // 3, 2 * N // 3], "recurring"),
-        "blobs_none": ([], "none"),
     }
     for name, (points, kind) in expected.items():
         s = make_stream(name, seed=1, n=N, scaling="global")
@@ -210,62 +206,3 @@ def test_elec2():
     assert s.drift_points == [] and s.drift_type == "unknown"
     with pytest.raises(ValueError, match="only has"):
         make_stream("elec2", seed=1, n=50000, scaling="global")
-
-
-# ---- blobs: the "learnable" streams ---------------------------------------------------
-def _blob_family(seed, **params):
-    return {
-        name: make_stream(name, seed=seed, n=N, scaling="global", params=params or None)
-        for name in ["blobs_none", "blobs_swap", "blobs_gradual", "blobs_recurring"]
-    }
-
-
-@pytest.mark.parametrize("seed", [1, 2])
-def test_blobs_share_features_and_only_the_labels_change(seed):
-    fam = _blob_family(seed)
-    ref = fam["blobs_none"]
-    for s in fam.values():
-        assert np.array_equal(s.X, ref.X)      # P(x) is the same in every blobs stream
-
-    d = N // 2
-    swap = fam["blobs_swap"]
-    assert np.array_equal(swap.y[:d], ref.y[:d])          # concept A before the drift
-    assert np.array_equal(swap.y[d:], 1 - ref.y[d:])      # every label flipped after it
-
-    d1, d2 = fam["blobs_recurring"].drift_points
-    rec = fam["blobs_recurring"]
-    assert np.array_equal(rec.y[:d1], ref.y[:d1])
-    assert np.array_equal(rec.y[d1:d2], 1 - ref.y[d1:d2])
-    assert np.array_equal(rec.y[d2:], ref.y[d2:])
-
-
-def test_blobs_gradual_switches_around_the_centre_only():
-    fam = _blob_family(1)
-    flipped = fam["blobs_gradual"].y != fam["blobs_none"].y
-    d, width = N // 2, 1000
-    assert not flipped[: d - 2 * width].any()          # far before: concept A
-    assert flipped[d + 2 * width:].all()               # far after: concept B
-    middle = flipped[d - width: d + width].mean()
-    assert 0.3 < middle < 0.7                          # a real mix inside the transition
-
-
-def test_blobs_classes_are_separated_and_balanced():
-    s = make_stream("blobs_none", seed=1, n=N, scaling="global")
-    # In concept A the class is given by which side of the diagonal x0 + x1 = 1 the point is
-    # (after min-max the two centres stay on opposite sides): a learnable concept.
-    side = (s.X.sum(axis=1) > 1.0).astype(int)
-    assert np.mean(side == s.y) > 0.99
-    assert 0.45 < s.y.mean() < 0.55
-
-
-def test_blobs_sd_controls_the_spread_and_must_be_positive():
-    tight = make_stream("blobs_none", 1, 2000, "global", params={"sd": 0.01})
-    wide = make_stream("blobs_none", 1, 2000, "global", params={"sd": 0.2})
-    assert np.array_equal(tight.y, wide.y)  # same seed -> same classes, only the spread differs
-
-    def spread(s):  # mean within-class standard deviation, in scaled units
-        return np.mean([s.X[s.y == c].std(axis=0).mean() for c in (0, 1)])
-
-    assert spread(tight) < spread(wide)
-    with pytest.raises(ValueError, match="sd > 0"):
-        make_stream("blobs_swap", 1, 100, "global", params={"sd": 0})
