@@ -126,8 +126,9 @@ Details per workstream: `docs/TASKS.md`.
   only, own `--out` folder); `max_rules=5` main + complementary analysis with more rules; response
   hyperparameters and ADWIN delta frozen at defaults (untuned); main metric Cohen's kappa;
   `elec2` without the `date` feature.
-- Still open (ask the user, do not decide silently): "concept learned before the drift" criterion and
-  main stream(s); the final, reduced experimental design.
+- Closed 2026-12-01 (Phase 2): "concept learned" criterion; H1 on `sea_abrupt`/`agrawal_abrupt`,
+  H2/H3 on `gaussian_*` (label swap) and `gaussian_shift_*` (groups move: needs new rules).
+- Still open (ask the user, do not decide silently): the final, reduced experimental design.
 
 ## 7. Environment and commands (Windows / PowerShell; on macOS use `.venv/bin/python`)
 

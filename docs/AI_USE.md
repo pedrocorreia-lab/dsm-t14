@@ -46,3 +46,6 @@ This feeds the mandatory AI-use statement.
 - 2026-12-01 · WS-B (applied by Pedro, at his request) · Claude Code added the Gaussian-cluster streams
   `gaussian_{abrupt,gradual,recurring}` (+ tests) and ran the Phase 2 exploration on seeds 100-104: max_rules sweep on
   SEA/Agrawal, generator grid and drop/recovery on the Gaussian streams (paper/supplementary/diagnostics/).
+- 2026-12-01 · WS-B + Protocol (Pedro) · Claude Code added `gaussian_shift_{abrupt,gradual,recurring}` (groups move to
+  the other diagonal; + tests), set `gaussian_*` to 2 groups, compared R0-R4 with ADWIN on seeds 100-104 (no tuning)
+  and wrote the Phase 2 decisions (criterion, main streams, limitation) for the group.
