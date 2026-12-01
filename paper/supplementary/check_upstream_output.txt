@@ -1,0 +1,85 @@
+river 0.26.1, numpy 2.2.6, Python 3.11.5
+upstream https://github.com/pdecampossouza/UnimNeuron-EvolvingNF @ 46332f735edb0c327c000b9f531baef623a52271
+
+==========================================================================================
+A. ConceptDrift_Agrawal (exp_sota_comparison.py): same concept on both sides
+==========================================================================================
+Construction (as in the upstream script): ConceptDriftStream(stream=Agrawal(seed=1), drift_stream=Agrawal(seed=2), seed=42, position=2500, width=1000)
+classification_function before / after the drift: 0 / 0
+Over the first 20000 samples: the label equals classification function 0 applied to x in 20000/20000 samples (100.0%), before AND after the drift point.
+The seed only changes which x are sampled, so P(y|x) is identical before and after the drift.
+For comparison, classification function 2 (used in our agrawal_* streams) gives a different label for 53.2% of the same x.
+
+==========================================================================================
+B. RandomRBFDrift() (exp_sota_comparison.py): default change_speed = 0.0
+==========================================================================================
+RandomRBFDrift() defaults: change_speed = 0.0, n_drift_centroids = 50
+Largest movement of any centroid coordinate over 5000 samples: 0
+Same with change_speed = 0.0001 (our rbf_incremental): 0.303
+
+==========================================================================================
+C. exp_sota_comparison.py imports a module that is not in the repository
+==========================================================================================
+line 111: top-level `from enfs_uni0_evolving import ENFSUni0Evolving` (not inside try/except, so it runs whenever the script runs)
+Files named enfs_uni0* in the repository: none
+Importing it with the project environment, from the repository folder: ModuleNotFoundError: No module named 'enfs_uni0_evolving'
+We therefore did not run the script; we reuse its dataset definitions and the Safe-model settings (max_rules=5, tau_merge=0.62) and reimplement the prequential loop (section H).
+
+==========================================================================================
+D. Min-max scaling over the whole stream (upstream) vs. over a warm-up prefix (ours)
+==========================================================================================
+Upstream: X_scaled = (X - X.min(axis=0)) / (X.max(axis=0) - X.min(axis=0)) over all n samples, before the prequential loop: the scaling of sample t uses samples t+1..n.
+Elec2, first 10000 samples (upstream length): share of post-warm-up values outside [0,1] with warm-up scaling (first 500 samples), and the largest value:
+  date       outside:  99.7%   max:     69.47
+  day        outside:   0.0%   max:      1.00
+  period     outside:   0.0%   max:      1.00
+  nswprice   outside:   1.6%   max:      1.53
+  nswdemand  outside:   4.8%   max:      1.41
+  vicprice   outside:   0.0%   max:      0.00
+  vicdemand  outside:   0.0%   max:      0.00
+  transfer   outside:   0.0%   max:      0.00
+`date` is a monotone time stamp: under warm-up scaling it grows far beyond 1. With whole-stream scaling it stays in [0,1] only because the scaler has seen the future. Our main runs use warm-up scaling and drop `date` (docs/DECISIONS.md, 2026-12-01).
+global-scaled date at t=500 / t=9999: 0.014 / 1.000
+
+==========================================================================================
+E. river ConceptDriftStream with an abrupt drift (width=1)
+==========================================================================================
+river 0.26.1: OverflowError after 0 samples (position=5000, width=1): math range error
+Cause: math.exp(-4 * (t - position) / width) is evaluated without clipping; with width=1 the exponent exceeds the float range. Our streams use our own relabelling with a clipped sigmoid (src/utils/streams.py).
+
+==========================================================================================
+F. Keyword arguments passed to the Safe model that the class does not use
+==========================================================================================
+model = EvolvingNeuroFuzzyUnimSafe(
+                    n_features=n_features,
+                    n_classes=n_classes,
+                    max_rules=5,
+                    safe_threshold=0.07,
+                    min_firing_for_update=0.05,
+                    tau_merge=0.62,
+                    drift_sensitivity=0.35,
+                )
+  safe_threshold: not a parameter (absorbed by **kwargs, never read)
+  min_firing_for_update: not a parameter (absorbed by **kwargs, never read)
+  drift_sensitivity: not a parameter (absorbed by **kwargs, never read)
+Predictions with and without these three arguments identical on 3000 samples: True
+
+==========================================================================================
+G. Rule merging with max_rules=5
+==========================================================================================
+Defaults: min_rules_for_merge = 5, min_support_for_merge = 10
+_maybe_merge_last_rule() returns at once if n_rules <= min_rules_for_merge. It is called right after _create_rule(), which already enforced max_rules: with max_rules=5 there are then exactly 5 rules, so the merge step (and tau_merge) cannot act. A new rule also has support 1 < 10.
+  sea_abrupt seed 100, max_rules=5: 9556 rules created, 0 merges
+  sea_abrupt seed 100, max_rules=10: 7071 rules created, 7 merges
+
+==========================================================================================
+H. Reproduction of the reported Safe-model accuracies (max_rules=5, tau_merge=0.62)
+==========================================================================================
+dataset                     n  reported   ours  kappa  majority  pred.maj
+Elec2_real              10000     0.591  0.591  0.135     0.567     0.702
+Agrawal_synth           20000     0.673  0.673 -0.000     0.673     1.000
+ConceptDrift_Agrawal    20000     0.672  0.672  0.000     0.672     0.999
+Sine_synth              40000     0.560  0.567  0.089     0.538     0.824
+Bananas_real             5000     0.541  0.540  0.007     0.551     0.861
+Phishing_real            1250     0.549  0.549  0.002     0.562     0.888
+reported = final prequential accuracy in results_exp/exp_stream_summary.tex; kappa, majority (share of the most frequent class) and pred.maj (share of predictions equal to it) are not reported upstream and are added here.

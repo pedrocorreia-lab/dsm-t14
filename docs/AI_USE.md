@@ -52,3 +52,6 @@ This feeds the mandatory AI-use statement.
 - 2026-12-01 · WS-B + Protocol (Pedro) · Claude Code measured runtimes with --jobs 1, added per-stream `seeds` to the
   runner (+ test), wrote the Phase 4 configs `full_v2*.yaml` (full.yaml kept) with tests, checked them end to end on
   seed 100 in a scratch folder, and added the gaussian_shift note for the paper. Nothing run on seeds 1-10 yet.
+- 2026-12-01 · Paper (Pedro) · Claude Code froze the final design and the kappa-based recovery metrics in DECISIONS.md
+  before the final runs, wrote paper/supplementary/check_upstream.py (evidence A–H, upstream code read, not executed)
+  and upstream_issues.tex (neutral notes S1–S6, reproduction of the reported accuracies with kappa).

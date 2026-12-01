@@ -9,3 +9,7 @@ results/runs_index.csv
 results/runs_*/
 results/*_index.csv
 results/explore_*/
+*.aux
+*.log
+*.out
+*.synctex.gz
