@@ -218,15 +218,47 @@ antes de cada commit. Não alteres nada fora das tuas pastas.
 
 ## Integração e calendário
 
+### Até ao M8 (cumprido)
+
 | Data | O quê |
 |---|---|
 | sex 13 nov | Entrega da proposta (M5). Passo 0 feito e repositório partilhado. |
-| sáb 14 – ter 17 | Trabalho em paralelo. A: equivalência R0 + R1 até dia 15. B: streams + triggers até dia 15, runner até dia 16. C: fixtures + métricas até dia 15. |
-| qua 18 | **Dia de integração:** merge dos três branches em `main` (por PR, revisto por outra pessoa); `smoke.yaml` de ponta a ponta; MVE completo (SEA, 5 seeds) e primeira figura. |
-| qui 19 | Piloto do `full.yaml` com 2 seeds; afinar parâmetros das respostas **só nas seeds de afinação**; corrigir bugs. |
-| sex 20 | **M6 — protocolo congelado** em `docs/DECISIONS.md` (escalamento, parâmetros, seeds, streams). |
-| 21 – 25 | Corridas completas **numa só máquina** (para os tempos serem comparáveis). Análise. |
-| qui 26 / sex 27 | M7 (demo) e M8 (progress report com tabela, figura e resultado estrutural). |
+| 14 – 25 nov | Trabalho em paralelo nos três workstreams; integração no branch `m6-protocol`. |
+| qui 26 / sex 27 | M7 (demo) e M8 (relatório de progresso, `paper/m8_report/`). |
+
+### Depois do feedback do professor (1 dez) até à entrega (10 dez)
+
+Protocolo congelado a 1 dez em `docs/DECISIONS.md` (escalamento warmup, `max_rules=5`, métricas de
+recuperação com κ, desenho `full_v2*`). Material suplementar em `paper/supplementary/`.
+
+| Data | O quê |
+|---|---|
+| seg 1 dez | Fases 0–5: protocolo, cenários `gaussian_shift_*`, desenho `full_v2*`, suplementar. |
+| ter 2 dez | **Pedro:** corre as runs finais (seeds 1–10, ~45 min). PRs #1–#3 em `main` (revisões até à noite). |
+| 2 – 4 dez | **Ana + João:** as 3 alterações ao `analyze.py` (ver abaixo), com testes; correm a análise sobre `results/runs_warmup*`. |
+| 2 – 6 dez | **Beatriz + Verónica:** revisão de literatura (Related Work, referências verificadas). **Pedro:** esqueleto do artigo (Fase 6). |
+| 5 – 6 dez | Tabelas e figuras finais; resultados e discussão. |
+| 7 – 9 dez | Escrita e revisão cruzada do artigo; reprodutibilidade (comandos exatos, README). |
+| **qua 10 dez** | **Entrega final (M10):** artigo + código reprodutível. |
+
+### Tarefas por pessoa até 10 dez
+
+- **Pedro (A):** coordenação; runs finais; integração; material suplementar; esqueleto e Method /
+  Experimental protocol / Results do artigo.
+- **Ana + João (C):** em `experiments/analyze.py` / `src/analysis/`, com testes:
+  1. queda e tempo de recuperação calculados com **κ em janela** (definições congeladas no
+     `DECISIONS.md`, 2026-12-01: W=500, H=2000, limiar 0.9·L, censura no próximo drift / fim,
+     "not learned" se L ≤ 0), ao lado da versão com accuracy;
+  2. reportar **separadamente** "aprende melhor antes do drift" (κ nas 1000 amostras antes de d,
+     runs ADWIN) e "recupera melhor" (queda, recuperação e κ pós-drift nas runs **oracle**);
+  3. juntar as pastas `results/runs_warmup_maxrules{10,20,50}` com `max_rules=5` numa tabela
+     (κ antes/depois, regras criadas, sobrevivência, µs/amostra das runs com `--jobs 1`).
+  Depois: figuras e tabelas finais; Results com o Pedro.
+- **Beatriz + Verónica (B):** revisão de literatura e secção Related Work: evolving fuzzy /
+  neuro-fuzzy systems; adaptação estrutural (pruning, merging, reset); deteção de drift (ADWIN);
+  avaliação prequencial. Só referências verificadas (nada inventado). Revisão do Introduction.
+- **Todos:** revisão cruzada do artigo 7–9 dez; cada um tem de saber explicar qualquer parte na
+  defesa oral.
 
 ## Regras de colaboração
 
