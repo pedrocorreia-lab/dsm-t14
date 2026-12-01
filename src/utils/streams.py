@@ -65,7 +65,11 @@ STREAM_DEFAULTS: dict[str, dict] = {
         "n_centroids": 50,
         "n_drift_centroids": 50,
     },
-    "elec2": {},
+    # drop_date: remove the first feature, ``date``. It is a time stamp that grows from 0 to 1
+    # over the whole file, so with scaling="warmup" (fitted on ~10 days) it reaches values near
+    # 2000 and dominates every distance in the model. Default False keeps the stream as in the
+    # upstream script; the decision to drop it is recorded in docs/DECISIONS.md (2026-12-01).
+    "elec2": {"drop_date": False},
 }
 
 STREAM_NAMES = list(STREAM_DEFAULTS)
@@ -243,6 +247,12 @@ def _build_elec2(seed, n, p):
     # Real data: the seed has no effect (it is only recorded), drift points are unknown.
     # river downloads the file (about 3 MB) the first time it is used.
     X, y = _take(Elec2(), n, "elec2")
+    if p["drop_date"]:
+        first = next(iter(Elec2()))[0]
+        if list(first)[0] != "date":
+            # The column we drop must really be the time stamp; fail if river reorders them.
+            raise RuntimeError(f"elec2: expected 'date' as first feature, got {list(first)}")
+        X = X[:, 1:]
     return X, y, 2, [], "unknown"
 
 

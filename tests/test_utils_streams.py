@@ -206,3 +206,19 @@ def test_elec2():
     assert s.drift_points == [] and s.drift_type == "unknown"
     with pytest.raises(ValueError, match="only has"):
         make_stream("elec2", seed=1, n=50000, scaling="global")
+
+
+@pytest.mark.skipif(
+    not Elec2().is_downloaded,
+    reason="Elec2 is not on this machine yet (river downloads it on first use)",
+)
+def test_elec2_drop_date_removes_only_the_time_stamp():
+    full = make_stream("elec2", seed=1, n=3000, scaling="global")
+    nodate = make_stream("elec2", seed=1, n=3000, scaling="global", params={"drop_date": True})
+    assert nodate.X.shape == (3000, 7)
+    # Same rows and labels; the remaining 7 columns are the last 7 columns of the full stream.
+    np.testing.assert_array_equal(nodate.y, full.y)
+    np.testing.assert_allclose(nodate.X, full.X[:, 1:])
+    # Why the option exists: with warm-up scaling, `date` (a time stamp) explodes far above 1.
+    warm = make_stream("elec2", seed=1, n=3000, scaling="warmup")
+    assert warm.X[500:, 0].max() > 5
