@@ -1,0 +1,22 @@
+\begin{table}[t]
+\centering
+\caption{Accuracy drop after the drift (mean $\pm$ std over seeds).}
+\label{tab:mean_drop}
+\begin{tabular}{lrrrrrr}
+\toprule
+Stream & baseline & R0 & R1 & R2 & R3 & R4 \\
+\midrule
+agrawal\_abrupt & 0.173 $\pm$ 0.026 & 0.173 $\pm$ 0.026 & \textbf{0.172 $\pm$ 0.029} & 0.174 $\pm$ 0.026 & 0.173 $\pm$ 0.026 & 0.175 $\pm$ 0.024 \\
+elec2 & -- & -- & -- & -- & -- & -- \\
+gaussian\_abrupt & 0.190 $\pm$ 0.070 & 0.190 $\pm$ 0.070 & 0.127 $\pm$ 0.105 & \textbf{0.101 $\pm$ 0.028} & 0.189 $\pm$ 0.069 & 0.169 $\pm$ 0.104 \\
+gaussian\_gradual & \textbf{0.079 $\pm$ 0.057} & \textbf{0.079 $\pm$ 0.057} & 0.124 $\pm$ 0.047 & 0.123 $\pm$ 0.049 & \textbf{0.079 $\pm$ 0.058} & 0.141 $\pm$ 0.055 \\
+gaussian\_recurring & 0.135 $\pm$ 0.061 & 0.135 $\pm$ 0.061 & 0.105 $\pm$ 0.043 & \textbf{0.100 $\pm$ 0.047} & 0.138 $\pm$ 0.060 & 0.138 $\pm$ 0.057 \\
+gaussian\_shift\_abrupt & 0.472 $\pm$ 0.056 & 0.472 $\pm$ 0.056 & \textbf{0.040 $\pm$ 0.020} & 0.059 $\pm$ 0.026 & 0.473 $\pm$ 0.052 & 0.103 $\pm$ 0.154 \\
+gaussian\_shift\_gradual & 0.326 $\pm$ 0.050 & 0.326 $\pm$ 0.050 & 0.056 $\pm$ 0.062 & \textbf{0.029 $\pm$ 0.018} & 0.326 $\pm$ 0.050 & 0.085 $\pm$ 0.049 \\
+gaussian\_shift\_recurring & 0.221 $\pm$ 0.043 & 0.221 $\pm$ 0.043 & \textbf{0.049 $\pm$ 0.017} & 0.068 $\pm$ 0.016 & 0.224 $\pm$ 0.042 & 0.106 $\pm$ 0.086 \\
+rbf\_incremental & -- & -- & -- & -- & -- & -- \\
+sea\_abrupt & \textbf{0.004 $\pm$ 0.003} & \textbf{0.004 $\pm$ 0.003} & \textbf{0.004 $\pm$ 0.003} & \textbf{0.004 $\pm$ 0.003} & \textbf{0.004 $\pm$ 0.003} & \textbf{0.004 $\pm$ 0.003} \\
+sea\_none & -- & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}

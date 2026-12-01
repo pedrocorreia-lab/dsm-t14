@@ -1,0 +1,1 @@
+run_id,stream,seed,variant,trigger,drift_type,alarm,is_false,drift,delay,acc_before,acc_after,delta,created_after,removed_after,churn_after,churn_before,net_rule_change,truncated

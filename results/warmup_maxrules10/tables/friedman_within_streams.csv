@@ -1,0 +1,7 @@
+stream,metric,n_blocks,k,statistic,p,rank_R0,rank_R1,rank_R2
+gaussian_shift_abrupt,accuracy,10,3,15.0,0.0005530843701478337,3.0,1.5,1.5
+gaussian_shift_abrupt,mean_recovery_time,10,3,18.242424242424256,0.00010932208537456975,3.0,1.55,1.45
+gaussian_shift_abrupt,mean_drop,10,3,15.200000000000017,0.0005004514334406062,3.0,1.4,1.6
+gaussian_shift_abrupt,mean_churn_after_alarm,10,3,18.200000000000017,0.0001116658084901137,3.0,1.9,1.1
+gaussian_shift_abrupt,mean_false_alarm_delta,5,3,7.6000000000000085,0.0223707718561655,3.0,1.4,1.6
+gaussian_shift_abrupt,us_per_sample,10,3,15.200000000000017,0.0005004514334406062,3.0,1.6,1.4

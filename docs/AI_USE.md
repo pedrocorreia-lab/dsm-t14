@@ -55,3 +55,6 @@ This feeds the mandatory AI-use statement.
 - 2026-12-01 · Paper (Pedro) · Claude Code froze the final design and the kappa-based recovery metrics in DECISIONS.md
   before the final runs, wrote paper/supplementary/check_upstream.py (evidence A–H, upstream code read, not executed)
   and upstream_issues.tex (neutral notes S1–S6, reproduction of the reported accuracies with kappa).
+- 2026-12-01/02 · Protocol (Pedro, at his request) · Claude Code ran the final experiments (1103 runs, seeds 1-10, none
+  dirty, commit 90e03c1), the current analyze.py on every folder and a preliminary kappa summary with the frozen
+  definitions (paper/supplementary/diagnostics/prelim_kappa_summary.py); it corrected the run total in DECISIONS.md.
