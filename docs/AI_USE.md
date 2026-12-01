@@ -16,3 +16,7 @@ This feeds the mandatory AI-use statement.
 - 2026-11-27 · WS-B (applied by Pedro, at his request) · Claude Code applied the review of PR #3: --force keeps
   the old run until the new one is complete, git_dirty counts new files in src/ and experiments/,
   the oracle fails loudly past the end of the stream, and --dry-run flags runs with other settings (+ tests).
+- 2026-12-01 · WS-B (Beatriz) · After the supervisor's feedback, Claude Code ran scratch diagnostics on
+  tuning seeds (the model learns neither SEA nor Agrawal at any rule cap; it learns two Gaussian blobs),
+  added the `blobs_*` streams, the per-config `out` folder, warmup-first configs (`main`, `main_cap20`,
+  `reference_global`) and `src/utils/upstream_checks.py` for the supplementary material, with tests.
