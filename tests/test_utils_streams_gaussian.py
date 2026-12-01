@@ -9,13 +9,13 @@ N = 6000
 NAMES = ["gaussian_abrupt", "gaussian_gradual", "gaussian_recurring"]
 
 
-def _concepts(name, seed, n=N):
-    return gaussian_concepts(seed, n, _resolve_params(name, None))
+def _concepts(name, seed, n=N, params=None):
+    return gaussian_concepts(seed, n, _resolve_params(name, params))
 
 
 @pytest.mark.parametrize("seed", [100, 101, 102])
 def test_concept_b_flips_whole_clusters_and_keeps_class_balance(seed):
-    X, ya, yb, cluster = _concepts("gaussian_abrupt", seed)
+    X, ya, yb, cluster = _concepts("gaussian_abrupt", seed, params={"n_clusters": 4})
     changed = ya != yb
     # With 4 clusters and flip_fraction 0.5, one cluster of each class flips: ~half the labels.
     assert 0.35 < changed.mean() < 0.65
@@ -76,7 +76,9 @@ def test_same_seed_same_stream_and_features_do_not_drift(name):
 
 def test_centres_are_separated_and_bad_parameters_fail():
     X, _, _, cluster = _concepts("gaussian_abrupt", 100)
-    assert X.shape == (N, 2) and set(np.unique(cluster)) == {0, 1, 2, 3}
+    assert X.shape == (N, 2) and set(np.unique(cluster)) == {0, 1}     # default: 2 groups
+    _, _, _, c4 = _concepts("gaussian_abrupt", 100, params={"n_clusters": 4})
+    assert set(np.unique(c4)) == {0, 1, 2, 3}
     with pytest.raises(ValueError, match="even"):
         make_stream("gaussian_abrupt", 100, 100, "global", params={"n_clusters": 3})
     with pytest.raises(ValueError, match="flip_fraction"):

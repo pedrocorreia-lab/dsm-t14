@@ -49,9 +49,11 @@ SCALINGS = ["global", "warmup"]
 #   warmup_n: number of initial rows used to fit the min-max scaler when scaling="warmup".
 COMMON_DEFAULTS = {"warmup_n": 500}
 
-# Shared defaults of the Gaussian-cluster streams (see gaussian_concepts()).
+# Shared defaults of the Gaussian-cluster streams (see gaussian_concepts()). n_clusters=2 since
+# 2026-12-01: it is the only setting the baseline learns with max_rules=5 (docs/DECISIONS.md);
+# with 2 groups the drift swaps the two classes. 4 groups can still be requested via params.
 _GAUSSIAN_DEFAULTS = {
-    "n_clusters": 4, "n_features": 2, "cluster_std": 0.08, "min_separation": 0.3,
+    "n_clusters": 2, "n_features": 2, "cluster_std": 0.08, "min_separation": 0.3,
     "flip_fraction": 0.5,
 }
 
@@ -82,6 +84,11 @@ STREAM_DEFAULTS: dict[str, dict] = {
     "gaussian_abrupt": dict(_GAUSSIAN_DEFAULTS),
     "gaussian_gradual": {**_GAUSSIAN_DEFAULTS, "width": 1000},
     "gaussian_recurring": dict(_GAUSSIAN_DEFAULTS),
+    # Gaussian groups that MOVE at the drift (added 2026-12-01, Phase 2): P(x) and P(y|x) change,
+    # and the old rules cannot separate the new groups. See gaussian_shift_concepts().
+    "gaussian_shift_abrupt": {"cluster_std": 0.08},
+    "gaussian_shift_gradual": {"cluster_std": 0.08, "width": 1000},
+    "gaussian_shift_recurring": {"cluster_std": 0.08},
 }
 
 STREAM_NAMES = list(STREAM_DEFAULTS)
@@ -269,7 +276,8 @@ def gaussian_concepts(
     * Concept B: the class of ``flip_fraction`` of the clusters of EACH class is swapped (with
       4 clusters and 0.5: one class-0 and one class-1 cluster). Class balance is kept, so the
       majority class does not change and a majority-class predictor cannot hide the drift;
-      about ``flip_fraction`` of the labels change.
+      about ``flip_fraction`` of the labels change. With 2 clusters (the default) the one
+      cluster of each class flips, so every label is swapped.
     Returns X (n, d), y under concept A, y under concept B, and the cluster index of each row.
     """
     k, d = int(p["n_clusters"]), int(p["n_features"])
@@ -296,6 +304,61 @@ def gaussian_concepts(
         members = np.flatnonzero(label_a == c)
         label_b[rng_f.permutation(members)[:n_flip]] ^= 1
     return X, label_a[cluster], label_b[cluster], cluster
+
+
+# Layouts of the gaussian_shift_* streams (raw feature space, before min-max scaling).
+# Row c of each array is the centre of class c.
+#   Concept A: class 0 at (0.25, 0.25), class 1 at (0.75, 0.75)  -> groups on one diagonal.
+#   Concept B: class 0 at (0.25, 0.75), class 1 at (0.75, 0.25)  -> groups on the OTHER diagonal.
+# Each B group is at the same distance (0.5 in both coordinates) from BOTH A groups: it lies on
+# the bisector of the two old centres. A rule placed on an A group therefore gives the same
+# activation to the two B groups, so no combination of the old rules' consequents can predict
+# different classes for them (the old concept is at chance level, kappa ~ 0, on the new data).
+# Recovering needs rules centred on the new groups, i.e. a structural change. Both layouts span
+# the same range [0.25, 0.75] per feature, so warm-up scaling fitted on concept A keeps the new
+# groups inside [0, 1] (apart from the Gaussian tails).
+SHIFT_CENTRES_A = np.array([[0.25, 0.25], [0.75, 0.75]])
+SHIFT_CENTRES_B = np.array([[0.25, 0.75], [0.75, 0.25]])
+
+
+def gaussian_shift_concepts(
+    seed: int, n: int, p: dict
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Rows of both layouts for the gaussian_shift_* streams.
+
+    Each row t has one class y_t (uniform, balanced) and one noise vector; X_a[t] places it in
+    layout A and X_b[t] in layout B (SHIFT_CENTRES_*). The stream keeps, row by row, either the
+    A or the B version. Returns X_a, X_b, y.
+    """
+    rng = np.random.default_rng([seed, 10])
+    y = rng.integers(0, 2, size=n)
+    noise = rng.normal(0.0, float(p["cluster_std"]), size=(n, 2))
+    return SHIFT_CENTRES_A[y] + noise, SHIFT_CENTRES_B[y] + noise, y
+
+
+def _shift_rows(seed, n, p, use_b):
+    X_a, X_b, y = gaussian_shift_concepts(seed, n, p)
+    return np.where(use_b[:, None], X_b, X_a), y
+
+
+def _build_gaussian_shift_abrupt(seed, n, p):
+    d = n // 2
+    X, y = _shift_rows(seed, n, p, np.arange(n) >= d)
+    return X, y, 2, [d], "abrupt"
+
+
+def _build_gaussian_shift_gradual(seed, n, p):
+    d = n // 2
+    rng = np.random.default_rng([seed, 11])    # coin flips of the transition
+    X, y = _shift_rows(seed, n, p, rng.random(n) < gradual_probability(n, d, int(p["width"])))
+    return X, y, 2, [d], "gradual"
+
+
+def _build_gaussian_shift_recurring(seed, n, p):
+    d1, d2 = n // 3, 2 * n // 3
+    t = np.arange(n)
+    X, y = _shift_rows(seed, n, p, (t >= d1) & (t < d2))
+    return X, y, 2, [d1, d2], "recurring"
 
 
 def _build_gaussian_abrupt(seed, n, p):
@@ -343,6 +406,9 @@ _BUILDERS = {
     "gaussian_abrupt": _build_gaussian_abrupt,
     "gaussian_gradual": _build_gaussian_gradual,
     "gaussian_recurring": _build_gaussian_recurring,
+    "gaussian_shift_abrupt": _build_gaussian_shift_abrupt,
+    "gaussian_shift_gradual": _build_gaussian_shift_gradual,
+    "gaussian_shift_recurring": _build_gaussian_shift_recurring,
 }
 
 
