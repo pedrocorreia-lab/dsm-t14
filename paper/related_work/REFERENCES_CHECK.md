@@ -50,7 +50,7 @@ Date: 2026-12-08. Prepared with Claude Code for Beatriz + Verónica (WS-B litera
 | `bifet2007adwin` | 10.1137/1.9781611972771.42 | 2.3 | Adaptive window; sub-window means compared with a Hoeffding-type bound; guarantees on false positive and false negative rates | General knowledge (the guarantees are stated in the abstract) | ☐ |
 | `dawid1984prequential` | 10.2307/2981683 | 2.4 | Origin of prequential (test-then-train) evaluation | General knowledge | – |
 | `gama2013evaluating` | 10.1007/s10994-012-5320-9 | 2.4 | Prequential error with sliding windows and fading factors | General knowledge | ☐ |
-| `bifet2015efficient` | 10.1145/2783258.2783372 | 2.4 | A majority-class classifier can have positive kappa; the paper proposes a kappa against it (κm) | Waikato repository record via web search | ☐ Confirm the κm definition |
+| `bifet2015efficient` | 10.1145/2783258.2783372 | 2.4 | Accuracy can be high for a majority-class classifier; Cohen's κ of a constant classifier is 0 (definition, not a claim about the paper); the paper proposes κm, a kappa against the majority-class classifier | Waikato repository record via web search | ☐ Confirm the κm definition |
 | `zliobaite2015temporal` | 10.1007/s10994-014-5441-4 | 2.4 | Accuracy and kappa fail under temporal dependence; a combined measure is recommended | Abstract fragments via web search | ☐ |
 | `agrawal1993database` | 10.1109/69.250074 | Experimental Setup | Agrawal generator | Crossref | – |
 | `street2001sea` | 10.1145/502512.502568 | Experimental Setup | SEA generator | Crossref | – |
@@ -58,7 +58,7 @@ Date: 2026-12-08. Prepared with Claude Code for Beatriz + Verónica (WS-B litera
 ## C. Statements that depend on our own results or design
 
 - **§2.1, "As we show in Section~\ref{sec:results} …":** the label must match the Results section.
-- **§2.4, "we report Cohen's kappa next to accuracy …":** adapt this to the metrics WS-C actually reports.
+- **§2.4, last sentence:** adapted on 2026-12-08 to the frozen metrics (κ main, windowed κ drop/recovery; DECISIONS.md).
 - **§2.5 Positioning:** the "we are not aware of" sentence is a claim of novelty. Keep it cautious. Check that no newer EFS paper (2022–2026) compares responses that are triggered by a detector.
 
 ## D. Found but not cited

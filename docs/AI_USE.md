@@ -59,3 +59,9 @@ This feeds the mandatory AI-use statement.
   dirty, commit 90e03c1), the current analyze.py on every folder and a preliminary kappa summary with the frozen
   definitions (paper/supplementary/diagnostics/prelim_kappa_summary.py); it corrected the run total in DECISIONS.md.
 - 2026-12-08 · WS-B (literature, Beatriz + Verónica) · Claude Code checked each reference's DOI on Crossref (plus web search for missing details) and drafted `paper/related_work/` (Related Work section + references.bib, no invented references), and listed in REFERENCES_CHECK.md the claims still to confirm in the full text.
+- 2026-12-08 · Coordination (Pedro) · Claude Code checked WS-C's three analysis changes in a scratch merge with
+  m6-protocol (312 tests pass; kappa drift metrics match the independent prelim script on 1000/1000 drift rows),
+  found no Related Work in the repository yet, and drafted the next tasks per person (message not committed).
+- 2026-12-08 · Paper (Pedro, at his request) · Claude Code merged ws-b-runner (Related Work) into m6-protocol, checked
+  all 27 DOIs against Crossref and compiled the section with IEEEtran; it moved three `% TODO` comments out of their
+  BibTeX entries (bibtex errors) and corrected the §2.4 kappa sentence (a constant classifier has κ = 0).

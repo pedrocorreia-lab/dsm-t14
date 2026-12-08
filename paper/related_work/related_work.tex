@@ -88,15 +88,15 @@ We evaluate all models prequentially (test-then-train): each sample is first use
 current model and then to train it~\cite{dawid1984prequential}. Gama et al.\ discuss the
 prequential error, its computation with sliding windows or fading factors, and its use for
 comparing stream learners and detectors~\cite{gama2013evaluating}. Accuracy alone can be
-misleading on imbalanced streams. Bifet et al.\ show that a classifier that predicts the
-majority class can obtain a positive Cohen's kappa, and propose a kappa measured against
-that majority-class classifier~\cite{bifet2015efficient}. When labels are temporally
+misleading on imbalanced streams: a classifier that always predicts the majority class can
+reach a high accuracy without learning anything. Cohen's kappa corrects for agreement by
+chance, so such a constant classifier scores $\kappa = 0$; Bifet et al.\ propose in addition
+a kappa measured against the majority-class classifier, $\kappa_m$~\cite{bifet2015efficient}. When labels are temporally
 dependent, \v{Z}liobait\.e et al.\ show that accuracy and kappa can fail to reveal poor
 performance and recommend a measure that accounts for temporal
-dependence~\cite{zliobaite2015temporal}. Following these works, we report Cohen's kappa next
-to accuracy, and measure recovery after drift on windows aligned with the known drift
-points.
-% NOTE for the group: adapt the last sentence to the metrics WS-C finally reports.
+dependence~\cite{zliobaite2015temporal}. Following these works, we use Cohen's kappa as the
+main metric, with accuracy as a secondary one, and measure the drop and recovery after each
+known drift point on kappa computed over a sliding window.
 
 \subsection{Positioning}
 
