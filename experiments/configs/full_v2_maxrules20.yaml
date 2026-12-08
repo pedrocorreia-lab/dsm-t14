@@ -1,0 +1,32 @@
+# Complementary rule-cap analysis (Phase 4, 2026-12-01): max_rules = 20.
+# gaussian_shift_abrupt with R0, R1, R2; sea_abrupt/agrawal_abrupt with R0. max_rules=5 is in full_v2.yaml.
+# The run_id does not contain max_rules, so each value has its own --out folder.
+# Run with --jobs 1: these runs also give the runtime per sample as a function of max_rules.
+#
+#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/full_v2_maxrules20.yaml --out results/runs_warmup_maxrules20 --jobs 1
+
+name: full_v2_maxrules20
+scaling: warmup
+n: 10000
+seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+streams: [gaussian_shift_abrupt, sea_abrupt, agrawal_abrupt]
+
+arms:
+  - {variants: [R0], triggers: [adwin]}
+  - {variants: [R1, R2], triggers: [adwin], streams: [gaussian_shift_abrupt]}
+
+measure_memory: false
+random_trigger_seed_offset: 1000
+
+stream_params:
+  gaussian_shift_abrupt: {cluster_std: 0.08}
+  sea_abrupt: {variant_a: 0, variant_b: 2}
+  agrawal_abrupt: {function_a: 0, function_b: 2}
+
+trigger_params:
+  adwin: {delta: 0.002}
+
+model_params:
+  R0: {max_rules: 20}
+  R1: {max_rules: 20, grace_period: 500}
+  R2: {max_rules: 20, prune_window: 500, grace_period: 500}

@@ -22,7 +22,7 @@ extra churn. H3: R2/R4 help after abrupt drift but hurt after recurring drift an
 `random` (same number of firings as ADWIN on that stream/seed, random positions), `none`.
 
 **Deadlines.** M6 protocol freeze 20 Nov · M7 implementation checkpoint 26 Nov · M8 progress report
-27 Nov · M10 final paper + reproducible code 11 Dec 2026.
+27 Nov · M10 final paper + reproducible code **10 Dec 2026** (moved from 11 Dec).
 
 ## 2. Facts about the baseline you must not forget
 
@@ -39,7 +39,8 @@ extra churn. H3: R2/R4 help after abrupt drift but hurt after recurring drift an
 - `exp_sota_comparison.py` builds the Safe model with `max_rules=5, tau_merge=0.62`; the other keyword
   arguments it passes (`safe_threshold`, `min_firing_for_update`, `drift_sensitivity`) are swallowed by
   `**kwargs` and have no effect. Use `max_rules=5, tau_merge=0.62`, everything else at defaults.
-- The original script scales with min–max over the **whole** stream (uses future data). See §6.
+- The original script scales with min–max over the **whole** stream (uses future data). We use `warmup`
+  scaling as the main setting and keep `global` only as a reproduction reference (docs/DECISIONS.md).
 - The upstream "drift" streams have **no real concept drift**: `ConceptDrift_Agrawal` switches from
   `Agrawal(seed=1)` to `Agrawal(seed=2)`, both with `classification_function=0` (same concept, only the
   sampling seed changes), and `RandomRBFDrift()` uses the default `change_speed=0.0`. Our streams must
@@ -119,13 +120,16 @@ results/runs_index.csv   one row per finished run: run_id, stream, seed, variant
 Shared (change only with the group): `src/contracts.py`, `CLAUDE.md`, `requirements.txt`, `docs/`.
 Details per workstream: `docs/TASKS.md`.
 
-## 6. Open decisions (do not decide silently — ask the user)
+## 6. Protocol decisions (authoritative list in `docs/DECISIONS.md`)
 
-- Scaling: baseline-faithful global min–max (leaks future min/max) vs. min–max fitted on a warm-up
-  prefix only. Both are implemented by WS-B behind `scaling: global|warmup` in the config; the group
-  picks one at M6 and records it in `docs/DECISIONS.md`.
-- Response hyperparameters (grace period, prune window, k for R4, ADWIN delta): fixed once in
-  `experiments/configs/`, chosen on a separate tuning stream/seed, never on final-result seeds.
+- Closed 2026-12-01, after the professor's feedback: scaling `warmup` (main) / `global` (reference
+  only, own `--out` folder); `max_rules=5` main + complementary analysis with more rules; response
+  hyperparameters and ADWIN delta frozen at defaults (untuned); main metric Cohen's kappa;
+  `elec2` without the `date` feature.
+- Closed 2026-12-01 (Phase 2): "concept learned" criterion; H1 on `sea_abrupt`/`agrawal_abrupt`,
+  H2/H3 on `gaussian_*` (label swap) and `gaussian_shift_*` (groups move: needs new rules).
+- Closed 2026-12-01 (Phase 4): final design `full_v2*.yaml` and the recovery-metric definitions
+  (kappa-based, frozen before the final runs). Nothing is open; any change goes to docs/DECISIONS.md.
 
 ## 7. Environment and commands (Windows / PowerShell; on macOS use `.venv/bin/python`)
 
@@ -139,8 +143,12 @@ Details per workstream: `docs/TASKS.md`.
   `requirements.txt` holds the direct dependencies. When a dependency is added, update both files in
   the same commit and tell the user, because everyone must reinstall.
 - Tests: `.\.venv\Scripts\python.exe -m pytest -q`
-- Run experiments: `.\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/mve.yaml`
-- Analyse: `.\.venv\Scripts\python.exe -m experiments.analyze --runs results/runs --out results`
+- Run experiments: `.\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/full.yaml --out results/runs_warmup`
+- Analyse: `.\.venv\Scripts\python.exe -m experiments.analyze --runs results/runs_warmup --out results/warmup`
+- **`--out` folders always name the scaling:** `results/runs_warmup/` (main) and `results/runs_global/`
+  (reproduction reference), analysis in `results/warmup/` and `results/global/`. `results/runs/` holds
+  only the M8 runs (`mve`/`mve_all`, global). Exploration (seeds >= 100) goes to
+  `results/explore_<scaling>/...` or the scratchpad, never into the final folders.
 - Run everything from the repo root (imports rely on it; `pytest.ini` sets `pythonpath = .`).
 - Long runs: print progress, and for anything expected to take more than ~10 minutes tell the user
   first and suggest a reduced run.

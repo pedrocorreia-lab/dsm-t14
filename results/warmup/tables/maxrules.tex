@@ -1,0 +1,28 @@
+\begin{table}[t]
+\centering
+\caption{Effect of the rule cap (adwin runs): Cohen's $\kappa$ over the 1000 samples before and the 2000 samples after the drift, rules created in the 1000 samples after the drift, share of them deleted in the step they were created and share alive 100 samples later, and runtime per sample from sequential runs (mean $\pm$ std over seeds).}
+\label{tab:maxrules}
+\begin{tabular}{lllrrrrrr}
+\toprule
+Stream & Variant & Max rules & $\kappa$ before & $\kappa$ after & Created & Removed same step & Alive $\geq$100 & $\mu$s/sample \\
+\midrule
+agrawal\_abrupt & R0 & 5 & 0.000 $\pm$ 0.000 & -0.001 $\pm$ 0.013 & 970 $\pm$ 10 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & -- \\
+agrawal\_abrupt & R0 & 10 & 0.000 $\pm$ 0.000 & -0.003 $\pm$ 0.014 & 869 $\pm$ 83 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 553.6 $\pm$ 3.6 \\
+agrawal\_abrupt & R0 & 20 & 0.000 $\pm$ 0.000 & -0.002 $\pm$ 0.014 & 764 $\pm$ 250 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 1006.2 $\pm$ 9.1 \\
+agrawal\_abrupt & R0 & 50 & 0.000 $\pm$ 0.000 & 0.001 $\pm$ 0.014 & 44 $\pm$ 57 & 0.58 $\pm$ 0.45 & 0.35 $\pm$ 0.46 & 1969.6 $\pm$ 128.3 \\
+gaussian\_shift\_abrupt & R0 & 5 & 0.909 $\pm$ 0.067 & 0.011 $\pm$ 0.029 & 993 $\pm$ 6 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 297.1 $\pm$ 2.8 \\
+gaussian\_shift\_abrupt & R0 & 10 & 0.961 $\pm$ 0.060 & 0.164 $\pm$ 0.146 & 863 $\pm$ 106 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 559.2 $\pm$ 13.4 \\
+gaussian\_shift\_abrupt & R0 & 20 & 0.991 $\pm$ 0.021 & 0.372 $\pm$ 0.166 & 390 $\pm$ 154 & 1.00 $\pm$ 0.01 & 0.00 $\pm$ 0.00 & 966.6 $\pm$ 21.3 \\
+gaussian\_shift\_abrupt & R1 & 5 & 0.976 $\pm$ 0.049 & 0.969 $\pm$ 0.036 & 562 $\pm$ 105 & 0.98 $\pm$ 0.01 & 0.01 $\pm$ 0.00 & 289.6 $\pm$ 2.0 \\
+gaussian\_shift\_abrupt & R1 & 10 & 0.998 $\pm$ 0.004 & 0.970 $\pm$ 0.030 & 230 $\pm$ 89 & 0.85 $\pm$ 0.07 & 0.06 $\pm$ 0.02 & 527.5 $\pm$ 17.0 \\
+gaussian\_shift\_abrupt & R1 & 20 & 0.999 $\pm$ 0.003 & 0.976 $\pm$ 0.008 & 52 $\pm$ 18 & 0.55 $\pm$ 0.11 & 0.37 $\pm$ 0.11 & 940.3 $\pm$ 11.0 \\
+gaussian\_shift\_abrupt & R2 & 5 & 0.962 $\pm$ 0.058 & 0.946 $\pm$ 0.037 & 310 $\pm$ 95 & 0.69 $\pm$ 0.13 & 0.03 $\pm$ 0.01 & 288.9 $\pm$ 3.7 \\
+gaussian\_shift\_abrupt & R2 & 10 & 0.997 $\pm$ 0.005 & 0.981 $\pm$ 0.006 & 116 $\pm$ 38 & 0.66 $\pm$ 0.11 & 0.16 $\pm$ 0.05 & 524.9 $\pm$ 15.4 \\
+gaussian\_shift\_abrupt & R2 & 20 & 0.999 $\pm$ 0.002 & 0.973 $\pm$ 0.015 & 52 $\pm$ 12 & 0.58 $\pm$ 0.14 & 0.36 $\pm$ 0.10 & 944.7 $\pm$ 12.1 \\
+sea\_abrupt & R0 & 5 & 0.000 $\pm$ 0.000 & 0.000 $\pm$ 0.000 & 958 $\pm$ 13 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 318.2 $\pm$ 19.7 \\
+sea\_abrupt & R0 & 10 & 0.000 $\pm$ 0.000 & 0.000 $\pm$ 0.000 & 660 $\pm$ 120 & 0.98 $\pm$ 0.03 & 0.00 $\pm$ 0.00 & 567.3 $\pm$ 6.7 \\
+sea\_abrupt & R0 & 20 & 0.000 $\pm$ 0.000 & 0.000 $\pm$ 0.000 & 582 $\pm$ 123 & 0.97 $\pm$ 0.03 & 0.00 $\pm$ 0.00 & 1032.2 $\pm$ 8.5 \\
+sea\_abrupt & R0 & 50 & 0.000 $\pm$ 0.000 & 0.000 $\pm$ 0.000 & 322 $\pm$ 90 & 0.97 $\pm$ 0.03 & 0.00 $\pm$ 0.00 & 2313.4 $\pm$ 26.0 \\
+\bottomrule
+\end{tabular}
+\end{table}

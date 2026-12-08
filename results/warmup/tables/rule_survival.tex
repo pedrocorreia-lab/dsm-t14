@@ -1,0 +1,66 @@
+\begin{table}[t]
+\centering
+\caption{Rules created within 500 samples after an alarm: number per run, fraction deleted in the step they were created, and fractions that lived at least 100 / 500 samples (mean $\pm$ std over seeds). R0 shows the baseline's own behaviour (H1).}
+\label{tab:rule_survival}
+\begin{tabular}{llrrrr}
+\toprule
+Stream & Variant & Rules created & Removed same step & Survive $\geq$100 & Survive $\geq$500 \\
+\midrule
+agrawal\_abrupt & R0 & 533.9 $\pm$ 152.9 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+agrawal\_abrupt & R1 & 348.6 $\pm$ 155.8 & 0.95 $\pm$ 0.03 & 0.02 $\pm$ 0.01 & 0.02 $\pm$ 0.01 \\
+agrawal\_abrupt & R2 & 30.9 $\pm$ 12.0 & 0.00 $\pm$ 0.00 & 0.24 $\pm$ 0.11 & 0.13 $\pm$ 0.04 \\
+agrawal\_abrupt & R3 & 531.9 $\pm$ 154.2 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+agrawal\_abrupt & R4 & 295.6 $\pm$ 48.2 & 0.98 $\pm$ 0.02 & 0.01 $\pm$ 0.00 & 0.01 $\pm$ 0.00 \\
+elec2 & R0 & 12577.0 & 1.00 & 0.00 & 0.00 \\
+elec2 & R1 & 7530.0 & 0.96 & 0.02 & 0.01 \\
+elec2 & R2 & 6254.0 & 0.00 & 0.03 & 0.00 \\
+elec2 & R3 & 10818.0 & 1.00 & 0.00 & 0.00 \\
+elec2 & R4 & 6728.0 & 0.97 & 0.01 & 0.01 \\
+gaussian\_abrupt & R0 & 4474.1 $\pm$ 2187.2 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+gaussian\_abrupt & R1 & 941.2 $\pm$ 507.4 & 0.96 $\pm$ 0.02 & 0.02 $\pm$ 0.00 & 0.02 $\pm$ 0.00 \\
+gaussian\_abrupt & R2 & 1238.5 $\pm$ 489.6 & 0.00 $\pm$ 0.00 & 0.04 $\pm$ 0.01 & 0.01 $\pm$ 0.01 \\
+gaussian\_abrupt & R3 & 4128.6 $\pm$ 2034.1 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+gaussian\_abrupt & R4 & 1481.2 $\pm$ 543.8 & 0.96 $\pm$ 0.01 & 0.01 $\pm$ 0.00 & 0.01 $\pm$ 0.00 \\
+gaussian\_gradual & R0 & 4135.5 $\pm$ 2045.9 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+gaussian\_gradual & R1 & 1497.6 $\pm$ 676.4 & 0.96 $\pm$ 0.02 & 0.01 $\pm$ 0.00 & 0.01 $\pm$ 0.00 \\
+gaussian\_gradual & R2 & 1273.6 $\pm$ 449.0 & 0.00 $\pm$ 0.00 & 0.04 $\pm$ 0.01 & 0.01 $\pm$ 0.01 \\
+gaussian\_gradual & R3 & 3909.1 $\pm$ 1907.5 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+gaussian\_gradual & R4 & 1725.9 $\pm$ 473.5 & 0.96 $\pm$ 0.01 & 0.01 $\pm$ 0.00 & 0.01 $\pm$ 0.00 \\
+gaussian\_recurring & R0 & 4654.8 $\pm$ 2143.5 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+gaussian\_recurring & R1 & 1392.4 $\pm$ 691.4 & 0.96 $\pm$ 0.02 & 0.01 $\pm$ 0.00 & 0.01 $\pm$ 0.00 \\
+gaussian\_recurring & R2 & 1451.8 $\pm$ 374.8 & 0.00 $\pm$ 0.00 & 0.04 $\pm$ 0.01 & 0.01 $\pm$ 0.01 \\
+gaussian\_recurring & R3 & 4197.9 $\pm$ 1888.6 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+gaussian\_recurring & R4 & 1763.5 $\pm$ 492.9 & 0.96 $\pm$ 0.01 & 0.01 $\pm$ 0.00 & 0.01 $\pm$ 0.00 \\
+gaussian\_shift\_abrupt & R0 & 2333.0 $\pm$ 693.9 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+gaussian\_shift\_abrupt & R1 & 470.5 $\pm$ 100.0 & 0.96 $\pm$ 0.01 & 0.02 $\pm$ 0.01 & 0.02 $\pm$ 0.01 \\
+gaussian\_shift\_abrupt & R2 & 274.9 $\pm$ 92.2 & 0.00 $\pm$ 0.00 & 0.10 $\pm$ 0.02 & 0.05 $\pm$ 0.01 \\
+gaussian\_shift\_abrupt & R3 & 2078.8 $\pm$ 623.1 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+gaussian\_shift\_abrupt & R4 & 592.5 $\pm$ 137.2 & 0.96 $\pm$ 0.02 & 0.01 $\pm$ 0.00 & 0.01 $\pm$ 0.00 \\
+gaussian\_shift\_gradual & R0 & 2582.6 $\pm$ 693.5 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+gaussian\_shift\_gradual & R1 & 928.5 $\pm$ 174.1 & 0.96 $\pm$ 0.01 & 0.02 $\pm$ 0.00 & 0.02 $\pm$ 0.00 \\
+gaussian\_shift\_gradual & R2 & 450.8 $\pm$ 86.5 & 0.00 $\pm$ 0.00 & 0.07 $\pm$ 0.01 & 0.03 $\pm$ 0.01 \\
+gaussian\_shift\_gradual & R3 & 2235.4 $\pm$ 684.5 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+gaussian\_shift\_gradual & R4 & 897.9 $\pm$ 229.9 & 0.95 $\pm$ 0.02 & 0.01 $\pm$ 0.00 & 0.01 $\pm$ 0.00 \\
+gaussian\_shift\_recurring & R0 & 3170.7 $\pm$ 825.8 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+gaussian\_shift\_recurring & R1 & 770.2 $\pm$ 149.8 & 0.96 $\pm$ 0.01 & 0.02 $\pm$ 0.00 & 0.02 $\pm$ 0.00 \\
+gaussian\_shift\_recurring & R2 & 361.9 $\pm$ 72.2 & 0.00 $\pm$ 0.00 & 0.10 $\pm$ 0.02 & 0.05 $\pm$ 0.01 \\
+gaussian\_shift\_recurring & R3 & 2784.5 $\pm$ 683.6 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+gaussian\_shift\_recurring & R4 & 932.9 $\pm$ 296.7 & 0.97 $\pm$ 0.01 & 0.01 $\pm$ 0.00 & 0.01 $\pm$ 0.00 \\
+rbf\_incremental & R0 & 0.0 $\pm$ 0.0 & -- & -- & -- \\
+rbf\_incremental & R1 & 0.0 $\pm$ 0.0 & -- & -- & -- \\
+rbf\_incremental & R2 & 0.0 $\pm$ 0.0 & -- & -- & -- \\
+rbf\_incremental & R3 & 0.0 $\pm$ 0.0 & -- & -- & -- \\
+rbf\_incremental & R4 & 0.0 $\pm$ 0.0 & -- & -- & -- \\
+sea\_abrupt & R0 & 479.5 $\pm$ 7.3 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+sea\_abrupt & R1 & 402.0 $\pm$ 20.2 & 0.94 $\pm$ 0.03 & 0.01 $\pm$ 0.00 & 0.01 $\pm$ 0.00 \\
+sea\_abrupt & R2 & 241.8 $\pm$ 16.6 & 0.00 $\pm$ 0.00 & 0.01 $\pm$ 0.01 & 0.01 $\pm$ 0.01 \\
+sea\_abrupt & R3 & 475.7 $\pm$ 9.1 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+sea\_abrupt & R4 & 392.1 $\pm$ 27.2 & 0.97 $\pm$ 0.01 & 0.01 $\pm$ 0.00 & 0.01 $\pm$ 0.00 \\
+sea\_none & R0 & 0.0 $\pm$ 0.0 & -- & -- & -- \\
+sea\_none & R1 & 0.0 $\pm$ 0.0 & -- & -- & -- \\
+sea\_none & R2 & 0.0 $\pm$ 0.0 & -- & -- & -- \\
+sea\_none & R3 & 0.0 $\pm$ 0.0 & -- & -- & -- \\
+sea\_none & R4 & 0.0 $\pm$ 0.0 & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}

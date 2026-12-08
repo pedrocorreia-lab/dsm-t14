@@ -1,0 +1,182 @@
+% M8 Progress Report -- Data Stream Mining, NOVA IMS, Topic 14.
+% Build from this folder: pdflatex m8_progress_report.tex (twice).
+% Figures: .\.venv\Scripts\python.exe -m paper.m8_report.make_figures (from the repo root).
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage[font=small,labelfont=bf,skip=3pt]{caption}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{array}
+
+\titleformat{\section}{\normalsize\bfseries}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{7pt}{2pt}
+\setlist{nosep,leftmargin=1.3em}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\setlength{\textfloatsep}{8pt}
+\newcommand{\fillin}[1]{\textcolor{red}{[#1]}}
+
+\begin{document}
+
+\begin{center}
+{\large\bfseries Progress Report (M8): Drift-Triggered Structural Adaptation\\ in an Evolving Neuro-Fuzzy Classifier}\\[3pt]
+Data Stream Mining, NOVA IMS \;\textperiodcentered\; Final Project, Topic 14 \;\textperiodcentered\; 27 November 2026\\
+Project leader: Pedro Correia
+\end{center}
+
+\section{Research question and hypotheses}
+When a drift detector (ADWIN) signals concept drift, which structural response of the rule base of an
+evolving neuro-fuzzy classifier gives the best post-drift recovery, at what cost in structural change,
+false alarms and runtime, and does the answer depend on the type of drift? The question is unchanged
+since the proposal. \textbf{H1:} in the unchanged baseline, alarms are followed by almost no lasting
+structural change, because the rule limit removes the new rules. \textbf{H2:} protecting new rules (R1)
+or recalibrating the rule-creation criterion (R3) recovers faster after abrupt drift, with little extra
+structural change. \textbf{H3:} pruning (R2) and partial reset (R4) help after abrupt drift but hurt
+after recurring drift and false alarms.
+
+\section{Baseline and proposed method}
+\textbf{Baseline:} The evolving neuro-fuzzy classifier of the course (UnimNeuron, ``Safe'' version), used
+without changes and with the settings of the original experiments (at most 5 rules). A rule is created
+when a sample falls outside the region covered by the existing rules; when the limit is exceeded, the rule
+with the lowest support is deleted. A new rule has support 1, and support never decays.
+
+\textbf{Proposed method:} The same classifier, extended so that each rule records its age and recent use,
+coupled to the ADWIN detector. At each alarm one of the following responses is applied:
+\textbf{R0} none (detector only, the control);
+\textbf{R1} rules created after the alarm cannot be deleted by the rule limit for 500 samples;
+\textbf{R2} rules not used in the last 500 samples are pruned, and for 500 samples the limit deletes the
+least recently used rule;
+\textbf{R3} the statistics that decide when a rule is created are re-estimated from the last 200 samples;
+\textbf{R4} only the 2 rules with the highest recent support are kept.
+Without a response (R0), the extended model makes exactly the same predictions as the baseline, so any
+difference comes from the response itself. Two control triggers complete the design: an
+\emph{oracle} that fires at the true drift points, and a \emph{random} trigger that fires as often as
+ADWIN but at random times.
+
+\section{Experimental protocol}
+Evaluation is prequential (test-then-train): each sample is first predicted, then used for learning.
+We built synthetic streams with a real change in the concept at known points, because the drift streams
+of the original repository do not change the concept. The planned streams are SEA (abrupt, recurring and
+no drift), Agrawal (abrupt and gradual), a random RBF stream with incremental drift, and the real
+Electricity dataset. Measures: accuracy and Cohen's $\kappa$; accuracy drop and recovery time after a
+drift; rules created and deleted (structural change) after each alarm; survival of the rules created
+after an alarm; false alarms; runtime per sample. Variants are compared per stream with the Friedman
+test, followed by Wilcoxon signed-rank tests against R0 with Holm correction, and across streams with a
+critical-difference diagram. Seeds 1--10 are reserved for the final results. The seed changes the generated synthetic stream; the
+Electricity data are fixed and the classifier is deterministic, so on that dataset all seeds give the same
+run.
+
+\textbf{Preliminary experiment:} SEA stream with an abrupt drift at sample 5000 (10\,000 samples),
+5 seeds, baseline and R0--R4 with ADWIN: 30 runs. We have implemented all components (classifier
+extension, responses, streams, detector, evaluation and analysis) and checked them with automated tests
+and cross-reviews within the team.
+
+\section{Preliminary results}
+\begin{table}[h]
+\centering\small
+\caption{Preliminary results on SEA with an abrupt drift (mean over 5 seeds). ``After the alarm'' refers to
+the 500 samples that follow the ADWIN alarm. The baseline does not record rule events.}
+\label{tab:results}
+\begin{tabular}{lcccccc}
+\toprule
+ & Baseline & R0 & R1 & R2 & R3 & R4 \\
+\midrule
+Accuracy ($\pm$0.005) & 0.720 & 0.720 & 0.720 & 0.719 & 0.720 & 0.720 \\
+Cohen's $\kappa$ & 0.000 & 0.000 & 0.001 & 0.003 & 0.000 & 0.000 \\
+Rules created per 10\,000 samples & -- & 9\,434 & 9\,234 & 9\,026 & 9\,433 & 9\,272 \\
+New rules after the alarm & -- & 482 & 402 & 236 & 480 & 407 \\
+\quad deleted in their creation step & -- & 100\% & 93\% & 0\% & 100\% & 98\% \\
+\quad surviving $\geq$100 samples & -- & 0\% & 1.3\% & 1.3\% & 0\% & 0.7\% \\
+Runtime ($\mu$s per sample, $\pm$6) & 342 & 355 & 351 & 342 & 342 & 347 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Predictive result:} All variants reach the same accuracy (0.720), and the accuracy drop at the drift
+is between 0.000 and 0.008, with no recovery period. Cohen's $\kappa \approx 0$ shows that the classifier
+predicts essentially the majority class: its accuracy follows the share of the majority class almost
+exactly, before and after the drift (Figure~\ref{fig:acc}). ADWIN raised one alarm per seed, 567--727
+samples after the drift in three seeds and later in the other two.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{fig_accuracy.pdf}
+\caption{Accuracy of R0 (identical to the baseline) and share of the majority class, both as a moving
+average over 500 samples and averaged over 5 seeds. The two curves coincide: the classifier behaves as a
+majority-class predictor. Accuracy rises after the drift because the new concept has more examples of the
+majority class. Triangles mark the ADWIN alarms.}
+\label{fig:acc}
+\end{figure}
+
+\textbf{Structural result:} The classifier creates a new rule for about 94\% of the samples without a
+response (R0; 90--94\% across all responses, Table~\ref{tab:results}), so the limit of 5 rules is always
+reached. Without a response (R0), \emph{every} rule created after the alarm
+is deleted in the same step (Figure~\ref{fig:struct}a), and the structural change after the alarm (964
+rules created plus deleted) equals that before it (961). This supports H1. R1, R2 and R4 reduce the
+structural change by 16--51\% (Friedman $p=0.001$), but no response keeps more than 1.3\% of its new
+rules for 100 samples.
+
+\textbf{Resource result:} The detector and the responses add no measurable cost: runtime differences
+stay within the run-to-run variation of about 6\,$\mu$s per sample.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{fig_structure.pdf}
+\caption{Fate of the rules created in the 500 samples after the alarm, per response (mean over 5 seeds).
+(a) Share deleted in the step they were created. (b) Rules created plus deleted after the alarm,
+compared with the 500 samples before it (dashed line).}
+\label{fig:struct}
+\end{figure}
+
+\section{Current interpretation}
+The evidence supports H1. In this classifier, the limit of 5 rules and the near-constant creation of new
+rules undo any structural response within a few samples, so an alarm changes almost nothing. H2 and H3
+cannot yet be assessed on this stream: the SEA drift changes only 7.6\% of the labels and keeps the same
+majority class, so a majority-class predictor does not lose accuracy. With 5 seeds, no pairwise test
+against R0 reaches significance (the smallest possible $p$ is 0.0625).
+
+\section{Main risk and points for the professor's attention}
+\textbf{Main risk:} The baseline's majority-class behaviour and its rule limit may hide the effect of
+every response. The final comparison could then show no differences for a structural reason, not because
+the responses are equivalent. Mitigation: use as the main stream a drift that changes the majority class
+(Agrawal, where 52\% of the labels change), and report the rule limit as a finding.
+
+\textbf{Difficulties overcome:} The drift streams of the original repository contain no concept change,
+and the library's drift-stream generator fails for abrupt drifts; we built our own streams. The original
+comparison script does not run as distributed; we use only its datasets and settings.
+
+\textbf{Questions for the professor:} (1) Should we keep the limit of 5 rules of the original experiments
+and report its effect, or also test a larger limit? (2) The original code scales features with the
+minimum and maximum of the whole stream, which uses future data. We plan to keep it for fidelity and add a
+version that uses only the first samples. Is this acceptable?
+
+\section{Remaining work before the final paper (11 December)}
+Fix the protocol (scaling, response parameters tuned on separate seeds, main stream); run the full
+experiment on one machine, 740 runs in total: the baseline and R0--R4 with ADWIN on 7 streams $\times$ 10
+seeds (420 runs), plus R1--R4 with the oracle and random triggers on the 4 streams with known drift points
+$\times$ 10 seeds (320 runs); complete the
+statistical analysis per drift type; write the paper and prepare the code for reproduction.
+
+\section{Team contributions}
+{\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright}p{3.3cm}>{\raggedright}X>{\raggedright}X>{\raggedright}p{1.4cm}>{\raggedright\arraybackslash}p{2.6cm}@{}}
+\toprule
+Member (student ID) & Activities assigned & Actions taken & Progress & Difficulties \\
+\midrule
+Pedro Correia (20260638), project leader & Part A: classifier extension and responses R0--R4; project coordination & Implemented the extension and the five responses; reviewed Part B; integrated all parts; ran the preliminary experiment & Complete & Rule limit and majority-class behaviour (question 1) \\
+\midrule
+Beatriz Pereira (20260498)\newline Verónica Vitorino (20260499) & Part B, jointly: data streams with real drift, drift detector and control triggers, prequential evaluation & Built 7 streams with real concept change, the 4 triggers and the prequential evaluation; found that the original drift streams had no real drift & Complete & Scaling choice (question 2) \\
+\midrule
+Ana Gil (20260624)\newline João Guerra (20260652) & Part C, jointly: metrics, statistical tests, figures and tables & Implemented all metrics and tests, verified on synthetic results with known values; reviewed Part A & Complete & Few seeds limit the significance tests (Section 5) \\
+\bottomrule
+\end{tabularx}}
+
+\end{document}

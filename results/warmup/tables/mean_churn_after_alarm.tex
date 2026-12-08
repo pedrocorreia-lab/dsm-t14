@@ -1,0 +1,22 @@
+\begin{table}[t]
+\centering
+\caption{Rules created plus removed after an alarm (mean $\pm$ std over seeds).}
+\label{tab:mean_churn_after_alarm}
+\begin{tabular}{lrrrrrr}
+\toprule
+Stream & baseline & R0 & R1 & R2 & R3 & R4 \\
+\midrule
+agrawal\_abrupt & -- & 970.90 $\pm$ 8.97 & 627.70 $\pm$ 195.89 & \textbf{58.20 $\pm$ 24.93} & 966.80 $\pm$ 18.12 & 591.20 $\pm$ 96.42 \\
+elec2 & -- & 803.35 & 570.62 & \textbf{283.61} & 692.76 & 462.31 \\
+gaussian\_abrupt & -- & 868.25 $\pm$ 51.29 & 637.93 $\pm$ 92.09 & \textbf{266.59 $\pm$ 49.03} & 822.88 $\pm$ 56.59 & 636.99 $\pm$ 66.97 \\
+gaussian\_gradual & -- & 863.30 $\pm$ 52.91 & 653.22 $\pm$ 97.91 & \textbf{268.44 $\pm$ 51.20} & 829.56 $\pm$ 58.98 & 654.31 $\pm$ 48.49 \\
+gaussian\_recurring & -- & 869.10 $\pm$ 50.77 & 656.51 $\pm$ 91.05 & \textbf{265.97 $\pm$ 53.77} & 826.38 $\pm$ 58.90 & 635.36 $\pm$ 35.86 \\
+gaussian\_shift\_abrupt & -- & 839.76 $\pm$ 50.85 & 470.50 $\pm$ 100.00 & \textbf{151.68 $\pm$ 17.06} & 778.54 $\pm$ 52.40 & 542.60 $\pm$ 112.24 \\
+gaussian\_shift\_gradual & -- & 842.26 $\pm$ 56.70 & 579.08 $\pm$ 67.96 & \textbf{193.17 $\pm$ 18.82} & 780.24 $\pm$ 54.68 & 540.92 $\pm$ 83.07 \\
+gaussian\_shift\_recurring & -- & 808.32 $\pm$ 78.08 & 513.47 $\pm$ 99.88 & \textbf{147.74 $\pm$ 13.27} & 741.23 $\pm$ 70.10 & 569.52 $\pm$ 65.03 \\
+rbf\_incremental & -- & -- & -- & -- & -- & -- \\
+sea\_abrupt & -- & 959.00 $\pm$ 14.58 & 804.00 $\pm$ 40.49 & \textbf{483.60 $\pm$ 33.26} & 951.40 $\pm$ 18.16 & 784.20 $\pm$ 54.39 \\
+sea\_none & -- & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}

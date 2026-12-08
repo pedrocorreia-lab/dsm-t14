@@ -1,0 +1,36 @@
+# Smoke test: checks in a few seconds that streams, triggers, runner and every model variant
+# fit together. Not for results.
+#
+#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/smoke.yaml --out results/smoke_runs
+#
+# Use its own --out folder: its run_ids (e.g. sea_abrupt__s1__baseline__none) are the same as
+# in mve/full, but with n=1000, so they must not sit in results/runs.
+
+name: smoke
+scaling: warmup          # main setting since 2026-12-01 (docs/DECISIONS.md)
+n: 1000
+seeds: [1]
+streams: [sea_abrupt]    # drift at t = 500
+
+arms:
+  - {variants: [baseline], triggers: [none]}
+  - {variants: [R0, R1, R2, R3, R4], triggers: [adwin]}
+  - {variants: [R1, R2, R3, R4], triggers: [oracle, random]}
+
+measure_memory: true     # also exercises the tracemalloc pass
+random_trigger_seed_offset: 1000
+
+stream_params: {}
+trigger_params:
+  adwin: {delta: 0.002}
+  oracle: {delay: 0}
+
+# Passed as-is to make_model(variant, ..., params). Key names as accepted by WS-A's
+# make_model (src/proposed/factory.py); values are the defaults of docs/TASKS.md.
+model_params:
+  baseline: {}
+  R0: {}
+  R1: {grace_period: 500}
+  R2: {prune_window: 500, grace_period: 500}
+  R3: {recal_buffer: 200}
+  R4: {reset_keep_k: 2, support_decay: 0.99}

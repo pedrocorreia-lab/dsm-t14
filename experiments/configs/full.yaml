@@ -1,0 +1,58 @@
+# Full experiment: every stream, final seeds 1-10, every variant.
+# Run it on the reference machine only (runtimes must be comparable), e.g. with --jobs 1
+# when us_per_sample matters. Check the size first with --dry-run.
+#
+#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/full.yaml --dry-run
+#
+# Seeds: 1-10 are the FINAL seeds. Hyperparameters are tuned only on seeds >= 100
+# (copy this file, change "seeds" and "name"); never on the seeds below.
+
+name: full
+scaling: warmup          # decided 2026-12-01 (docs/DECISIONS.md); global = reproduction reference only
+n: 10000
+seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+
+streams:
+  - sea_abrupt           # drift at n/2
+  - agrawal_abrupt       # drift at n/2
+  - agrawal_gradual      # transition centred at n/2, width 1000
+  - sea_recurring        # A -> B -> A, drifts at n/3 and 2n/3
+  - rbf_incremental      # continuous drift, no single drift point
+  - sea_none             # no drift: every alarm is a false alarm
+  - {name: elec2, n: 45312}   # real data, whole stream; the seed has no effect on it
+
+arms:
+  - {variants: [baseline], triggers: [none]}
+  - {variants: [R0, R1, R2, R3, R4], triggers: [adwin]}
+  # oracle and random need known drift points / a meaningful comparison with ADWIN,
+  # so they run only on the synthetic streams that have drift points.
+  - variants: [R1, R2, R3, R4]
+    triggers: [oracle, random]
+    streams: [sea_abrupt, agrawal_abrupt, agrawal_gradual, sea_recurring]
+
+measure_memory: true
+random_trigger_seed_offset: 1000
+
+# Defaults written out so that config.json records them explicitly.
+stream_params:
+  sea_abrupt: {variant_a: 0, variant_b: 2}
+  sea_recurring: {variant_a: 0, variant_b: 2}
+  sea_none: {variant_a: 0}
+  agrawal_abrupt: {function_a: 0, function_b: 2}
+  agrawal_gradual: {function_a: 0, function_b: 2, width: 1000}
+  rbf_incremental: {change_speed: 0.0001}
+  elec2: {drop_date: true}   # 2026-12-01: `date` is a time stamp; explodes under warmup scaling
+
+trigger_params:
+  adwin: {delta: 0.002}
+  oracle: {delay: 0}
+
+# Key names as accepted by WS-A's make_model; values are the defaults of docs/TASKS.md.
+# Values are frozen at M6 (docs/DECISIONS.md).
+model_params:
+  baseline: {}
+  R0: {}
+  R1: {grace_period: 500}
+  R2: {prune_window: 500, grace_period: 500}
+  R3: {recal_buffer: 200}
+  R4: {reset_keep_k: 2, support_decay: 0.99}

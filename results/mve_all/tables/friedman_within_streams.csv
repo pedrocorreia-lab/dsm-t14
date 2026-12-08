@@ -1,0 +1,7 @@
+stream,metric,n_blocks,k,statistic,p,rank_R0,rank_R1,rank_R2,rank_R3,rank_R4
+sea_abrupt,accuracy,5,5,13.513513513513514,0.00902106885454524,2.5,2.5,5.0,2.5,2.5
+sea_abrupt,mean_recovery_time,5,5,,,3.0,3.0,3.0,3.0,3.0
+sea_abrupt,mean_drop,5,5,,,3.0,3.0,3.0,3.0,3.0
+sea_abrupt,mean_churn_after_alarm,5,5,18.72,0.0008919970227012864,4.8,2.2,1.0,4.2,2.8
+sea_abrupt,mean_false_alarm_delta,2,5,5.0,0.2872974951836458,2.5,2.5,5.0,2.5,2.5
+sea_abrupt,us_per_sample,5,5,8.480000000000004,0.07549578125790861,4.2,4.0,2.0,2.2,2.6

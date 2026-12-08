@@ -1,0 +1,118 @@
+% related_work.tex -- Related Work section, DSM Topic 14 (Beatriz + Veronica, WS-B)
+%
+% Include in the main paper with \input{related_work/related_work} and add
+% related_work/references.bib to the bibliography. Needs \usepackage{url} (or hyperref)
+% for the @misc entry. Every \cite key exists in references.bib; see REFERENCES_CHECK.md
+% for how each reference and each claim about it was checked.
+
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Evolving fuzzy and neuro-fuzzy systems}
+
+Evolving fuzzy systems (EFS) learn a fuzzy rule base from a data stream in a single pass,
+adding rules and updating their parameters as samples arrive, instead of fixing the structure
+before training. Early representatives are eTS, which identifies Takagi--Sugeno models online
+from recursively updated data statistics~\cite{angelov2004ets}, DENFIS, an evolving
+neural-fuzzy inference system based on online clustering~\cite{kasabov2002denfis}, and FLEXFIS,
+which evolves the antecedents by incremental clustering and updates the consequents by
+recursive least squares~\cite{lughofer2008flexfis}. For classification, eClass and related
+architectures evolve fuzzy rule-based classifiers directly from labelled
+streams~\cite{angelov2008eclass,angelov2008architectures}. Comprehensive overviews are given in
+Lughofer's monograph~\cite{lughofer2011book} and in the survey by \v{S}krjanc
+et al.~\cite{skrjanc2019survey}.
+
+Evolving neuro-fuzzy systems (ENFS) combine this incremental rule evolution with neural
+network structures. ENFS-Uni0 uses uni-nullneurons built from n-uninorms, so that each rule
+can express AND, OR or mixed connections between its antecedents, and evolves its neurons with
+an extension of autonomous data partitioning (ADPA)~\cite{souza2021enfsuni0,gu2018adp}.
+UnimNeuron, the model we extend, selects the logical connective of each rule automatically
+and is evaluated prequentially~\cite{souza2026unimneuron}. Its public implementation, whose
+``Safe'' variant is our baseline, keeps ADPA-style global statistics accumulated since the
+first sample, creates a rule when a sample lies far from the existing rule centres, merges the
+newest rule into a similar older one, and enforces a maximum number of rules by deleting the
+rule with the lowest support~\cite{unimneuron2026code}. As we show in
+Section~\ref{sec:results}, the interaction between this cap and the support of newly created
+rules is central to how the model reacts to drift.
+% NOTE for the group: \ref{sec:results} must match the label of our Results section.
+
+\subsection{Structural adaptation of the rule base}
+
+Because EFS grow their structure online, most of them also contain mechanisms to shrink or
+simplify it. SAFIS adds and removes rules according to the ``influence'' of each rule on the
+system output~\cite{rong2006safis}. eTS+ includes online structure simplification based on rule
+utility, together with input selection~\cite{angelov2011etsplus}. PANFIS starts from an empty
+rule base, adds and removes rules according to their statistical contribution, and merges
+similar fuzzy sets~\cite{pratama2014panfis}. Lughofer et al.\ detect and merge redundant
+(overlapping) rules and fuzzy sets online, in order to keep the rule base compact and
+interpretable~\cite{lughofer2011redundancies}. The merging step of our baseline is of this
+kind.
+
+Closest to our question, Lughofer and Angelov treat drifts and shifts in EFS as two problems,
+detection and reaction~\cite{lughofer2011drifts}. For detection they build on the concept of
+rule age, and they react by gradual forgetting of both the antecedent parts and the consequent
+parameters, with a forgetting factor extracted automatically from the intensity of the drift.
+In that line of work the reaction is a continuous re-weighting of the existing structure.
+ParaFIS, in contrast, pairs an evolving fuzzy system with an explicit detector of abrupt
+drift based on a cluster-separability criterion; when the detector fires, the most activated
+rule is replaced by sub-rules prepared in advance by an anticipation module, while smooth
+drift is handled by forgetting without structural change~\cite{leroy2019parafis}. This is a
+single, built-in structural response. Our responses are discrete structural
+operations---protecting new rules (R1), pruning stale rules (R2), recalibrating the
+rule-creation criterion (R3) and a partial reset (R4)---that are triggered by an external,
+interchangeable drift detector, and we compare them with each other.
+
+Outside fuzzy systems, detector-triggered structural changes are common in tree-based stream
+learners. The Hoeffding Adaptive Tree places ADWIN detectors at its nodes and replaces a
+subtree when its alternate performs better~\cite{bifet2009hat}, and Adaptive Random Forests
+start a background tree when a warning is signalled and replace the corresponding tree when
+drift is confirmed~\cite{gomes2017arf}. These works show that ``what to change after an
+alarm'' is a design choice in its own right. To our knowledge it has not been compared
+systematically for a capped evolving neuro-fuzzy classifier.
+
+\subsection{Concept drift detection}
+
+Concept drift is a change over time in the joint distribution of inputs and labels; surveys
+classify it by speed and pattern (abrupt, gradual, incremental, recurring) and review detection
+and adaptation strategies~\cite{gama2014survey,lu2019review}. Error-rate based detectors monitor
+the online error of the learner. DDM signals a warning or a drift when the error rate rises
+significantly above its historical minimum~\cite{gama2004ddm}. ADWIN keeps a window of recent
+values of a statistic, here the 0/1 prediction error, whose size adapts automatically. It drops
+the older part of the window when the means of two sub-windows differ by more than a bound
+derived from Hoeffding-type inequalities, and comes with guarantees on the rates of false
+positives and false negatives~\cite{bifet2007adwin}. We use ADWIN as the main trigger because it
+has a single parameter, is widely used and is the detector used in both tree learners above.
+Because a detector can fire late, fire falsely or miss a drift, we compare it with an oracle
+trigger (at the true drift points) and with a random trigger (same number of alarms at random
+times). This separates the effect of the structural response from the quality of the
+detector.
+
+\subsection{Prequential evaluation}
+
+We evaluate all models prequentially (test-then-train): each sample is first used to test the
+current model and then to train it~\cite{dawid1984prequential}. Gama et al.\ discuss the
+prequential error, its computation with sliding windows or fading factors, and its use for
+comparing stream learners and detectors~\cite{gama2013evaluating}. Accuracy alone can be
+misleading on imbalanced streams: a classifier that always predicts the majority class can
+reach a high accuracy without learning anything. Cohen's kappa corrects for agreement by
+chance, so such a constant classifier scores $\kappa = 0$. Bifet et al.\ show, however, that a
+classifier predicting the majority class of a sliding window can still obtain a positive
+$\kappa$, and propose $\kappa_m = (p_0 - p_m)/(1 - p_m)$, where $p_0$ is the prequential
+accuracy of the classifier and $p_m$ that of a majority-class
+classifier~\cite{bifet2015efficient}. When labels are temporally dependent,
+\v{Z}liobait\.e et al.\ show that accuracy and kappa can fail to reveal poor performance; they
+propose the Kappa-Temporal statistic, which compares the classifier with one that repeats the
+last seen label, and a combined measure that they recommend as the main performance
+measure~\cite{zliobaite2015temporal}. Following these works, we use Cohen's kappa as the
+main metric, with accuracy as a secondary one, and measure the drop and recovery after each
+known drift point on kappa computed over a sliding window.
+
+\subsection{Positioning}
+
+Existing EFS handle drift mainly through forgetting and through structure-management rules
+that run at every step; where an explicit detector is used, as in ParaFIS, it drives one
+built-in response. Detector-triggered changes are well studied for tree ensembles. We
+are not aware of a study that compares, under the same detector and the same budget of
+rules, alternative structural responses of an evolving neuro-fuzzy classifier to a drift
+alarm, separates the effect of the response from that of the detector by means of oracle and
+random triggers, and analyses the results by drift type. This is the gap our study addresses.

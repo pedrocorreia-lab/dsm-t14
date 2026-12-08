@@ -1,0 +1,108 @@
+% Supplementary material: observations on the reference implementation and its experimental setup.
+% Evidence: paper/supplementary/check_upstream.py (output in check_upstream_output.txt) and
+% paper/supplementary/diagnostics/. Can be \input into the paper's appendix or compiled alone.
+\ifdefined\supplementaryinput\else
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{url}
+\usepackage[font=small,skip=6pt]{caption}
+\def\UrlBreaks{\do\/\do-}
+\begin{document}
+\raggedright
+\fi
+
+\section*{Supplementary material: notes on the reference implementation}
+
+We build on the evolving neuro-fuzzy classifier \texttt{Evolving\allowbreak NeuroFuzzy\allowbreak UnimSafe} and on the
+experiment script \texttt{exp\_\allowbreak sota\_\allowbreak comparison.py} of the public repository
+\url{https://github.com/pdecampossouza/UnimNeuron-EvolvingNF}, commit
+\texttt{46332f7} (8~November~2026; full hash in \texttt{src/baseline/UPSTREAM.md}), with \texttt{river}~0.26.1.
+The model files are used verbatim. While adapting the setup to a study of concept drift we made the
+observations below. Each one is reproduced by \texttt{paper/supplementary/check\_upstream.py}
+(section letter in brackets); its output is stored next to it. They concern the use of the code in a
+drift study and do not affect the conclusions of the original work, which did not target
+structural responses to drift.
+
+\subsection*{S1. Drift streams with an unchanged concept [A, B]}
+\textbf{Observation.} \texttt{ConceptDrift\_\allowbreak Agrawal} combines \texttt{Agrawal(seed=1)} and
+\texttt{Agrawal(seed=2)}; both use \texttt{classification\_\allowbreak function=0}. The seed only changes which
+inputs are sampled, so $P(y\mid x)$ is the same on both sides of the drift point: over 20\,000
+samples, every label equals classification function~0 applied to the input. \texttt{RandomRBFDrift()}
+is built with the default \texttt{change\_speed}$=0$; no centroid moves over 5\,000 samples.
+\textbf{Impact.} These streams contain a change in the sampling seed but no concept drift.
+\textbf{What we did.} Our streams set the change explicitly: Agrawal function $0\to2$ (53\% of the
+labels of the same inputs change), SEA variant $0\to2$, \texttt{change\_speed}$=10^{-4}$ for the RBF
+stream (centroids move up to 0.30 in 5\,000 samples), and new Gaussian streams (main text).
+
+\subsection*{S2. A module that is not distributed with the repository [C]}
+\textbf{Observation.} \texttt{exp\_\allowbreak sota\_\allowbreak comparison.py} imports \texttt{enfs\_uni0\_evolving} at top
+level (line 111); no such file is in the repository, and the import fails with
+\texttt{ModuleNotFoundError}. \textbf{What we did.} We did not run the script. We reuse its dataset
+definitions and the model settings, and reimplement its prequential loop (S6).
+
+\subsection*{S3. Whole-stream min--max scaling [D]}
+\textbf{Observation.} Features are scaled with the minimum and maximum of the whole stream before the
+prequential loop, so the scaling of sample $t$ uses samples after $t$. \textbf{Impact.} Small for
+stationary synthetic inputs; on Elec2 the first feature, \texttt{date}, is a monotone time stamp: it
+stays in $[0,1]$ only because the scaler has seen the end of the stream (with a scaler fitted on the
+first 500 samples it reaches about 70 within 10\,000 samples and about 2\,260 over the full file).
+\textbf{What we did.} Main results use a scaler fitted on the first 500 samples only (values outside
+$[0,1]$ are not clipped) and drop \texttt{date} from Elec2; whole-stream scaling, with \texttt{date},
+is kept as a reproduction reference. On the synthetic streams the two scalings give the same accuracy
+and $\kappa$ (\texttt{diagnostics/scaling\_check.csv}).
+
+\subsection*{S4. Abrupt drift with \texttt{river}'s \texttt{ConceptDriftStream} [E]}
+\textbf{Observation.} With \texttt{width=1} (abrupt drift), \texttt{ConceptDriftStream} raises
+\texttt{OverflowError} on the first sample, because the sigmoid exponent is not clipped.
+\textbf{What we did.} Our streams relabel a single input sequence with the old or new concept, using
+a clipped sigmoid for gradual drift.
+
+\subsection*{S5. Settings of the reference configuration [F, G]}
+\textbf{Observation.} The script passes \texttt{safe\_threshold}, \texttt{min\_firing\_for\_update}
+and \texttt{drift\_sensitivity}; they are not parameters of the class (absorbed by
+\texttt{**kwargs}) and predictions are identical without them. Rule merging requires more than
+\texttt{min\_rules\_for\_merge}$=5$ rules, and it runs right after the limit
+\texttt{max\_rules}$=5$ has been enforced, so with this setting no merge can occur (0 merges in
+9\,556 rule creations; 7 with \texttt{max\_rules}$=10$). \textbf{What we did.} We use
+\texttt{max\_rules=5}, \texttt{tau\_merge=0.62} and the class defaults for everything else, and study
+the rule limit separately (main text).
+
+\subsection*{S6. Reproduction of the reported accuracies [H]}
+Reimplementing the script's pipeline (labels numbered in order of appearance, whole-stream scaling,
+prediction 0 at $t=0$) with the verbatim model, we obtain the reported final accuracy of the Safe
+model on four of six streams to three decimals, and within 0.007 on the other two
+(Table~\ref{tab:repro}). We add Cohen's $\kappa$ and the share of the majority class, which are not
+reported in the original tables. With \texttt{max\_rules=5}, the accuracy on these streams is close to
+the majority-class share and $\kappa$ is close to 0 except on Elec2 (0.14) and Sine (0.09): in this
+configuration the classifier mostly predicts the majority class. Our diagnostics trace this to two
+interacting mechanisms of the configuration, analysed in the main text: a new rule enters with
+support 1 and is the one removed by the limit (in 99.9\% of creations on our SEA stream), and the
+consequent of every rule is updated with every label, because the update radius $3\sigma$ exceeds the
+diameter of $[0,1]^d$, so all rules converge to the class prior.
+
+\begin{table}[h]
+\centering\small
+\caption{Safe model, \texttt{max\_rules=5}: reported vs.\ reproduced final prequential accuracy, with
+$\kappa$ and majority-class share added.}
+\label{tab:repro}
+\begin{tabular}{lrcccc}
+\toprule
+Stream & $n$ & Reported acc. & Reproduced acc. & $\kappa$ & Majority share \\
+\midrule
+Elec2 & 10\,000 & 0.591 & 0.591 & 0.135 & 0.567 \\
+Agrawal & 20\,000 & 0.673 & 0.673 & 0.000 & 0.673 \\
+ConceptDrift\_Agrawal & 20\,000 & 0.672 & 0.672 & 0.000 & 0.672 \\
+Sine & 40\,000 & 0.560 & 0.567 & 0.089 & 0.538 \\
+Bananas & 5\,000 & 0.541 & 0.540 & 0.007 & 0.551 \\
+Phishing & 1\,250 & 0.549 & 0.549 & 0.002 & 0.562 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\ifdefined\supplementaryinput\else
+\end{document}
+\fi

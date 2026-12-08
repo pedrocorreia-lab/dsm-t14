@@ -1,0 +1,31 @@
+# Reproduction reference (Phase 4, 2026-12-01): whole-stream min-max scaling as upstream,
+# the untouched baseline only. elec2 keeps the date feature here (drop_date: false), as upstream.
+#
+#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/full_v2_global.yaml --out results/runs_global --jobs 6
+
+name: full_v2_global
+scaling: global
+n: 10000
+seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+streams:
+  - sea_abrupt
+  - agrawal_abrupt
+  - gaussian_shift_abrupt
+  - {name: elec2, n: 45312, seeds: [1]}
+
+arms:
+  - {variants: [baseline], triggers: [none]}
+
+measure_memory: false
+random_trigger_seed_offset: 1000
+
+stream_params:
+  sea_abrupt: {variant_a: 0, variant_b: 2}
+  agrawal_abrupt: {function_a: 0, function_b: 2}
+  gaussian_shift_abrupt: {cluster_std: 0.08}
+  elec2: {drop_date: false}
+
+trigger_params: {}
+
+model_params:
+  baseline: {}

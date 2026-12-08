@@ -56,8 +56,6 @@ def test_factory_contract():
     model = make_model("baseline", 3, 2, {})
     assert isinstance(model, StreamModel)
     assert model.model.max_rules == 5 and model.model.tau_merge == 0.62
-    for variant in ["R0", "R1", "R2", "R3", "R4"]:
-        with pytest.raises(NotImplementedError, match="WS-A"):
-            make_model(variant, 3, 2, {})
+    # R0-R4 are implemented by WS-A and tested in tests/test_proposed_factory.py.
     with pytest.raises(ValueError):
         make_model("R9", 3, 2, {})

@@ -1,0 +1,13 @@
+\begin{table}[t]
+\centering
+\caption{Runtime per sample in microseconds (mean $\pm$ std over seeds).}
+\label{tab:us_per_sample}
+\begin{tabular}{lrrrrrr}
+\toprule
+Stream & baseline & R0 & R1 & R2 & R3 & R4 \\
+\midrule
+gaussian\_shift\_abrupt & 291.5 $\pm$ 1.4 & 297.1 $\pm$ 2.8 & 289.6 $\pm$ 2.0 & \textbf{288.9 $\pm$ 3.7} & 301.9 $\pm$ 7.9 & 299.2 $\pm$ 12.2 \\
+sea\_abrupt & 310.5 $\pm$ 20.2 & 318.2 $\pm$ 19.7 & 329.1 $\pm$ 27.0 & 317.3 $\pm$ 13.5 & 319.1 $\pm$ 16.4 & \textbf{308.8 $\pm$ 13.9} \\
+\bottomrule
+\end{tabular}
+\end{table}

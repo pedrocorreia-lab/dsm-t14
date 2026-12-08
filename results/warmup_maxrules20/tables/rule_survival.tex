@@ -1,0 +1,16 @@
+\begin{table}[t]
+\centering
+\caption{Rules created within 500 samples after an alarm: number per run, fraction deleted in the step they were created, and fractions that lived at least 100 / 500 samples (mean $\pm$ std over seeds). R0 shows the baseline's own behaviour (H1).}
+\label{tab:rule_survival}
+\begin{tabular}{llrrrr}
+\toprule
+Stream & Variant & Rules created & Removed same step & Survive $\geq$100 & Survive $\geq$500 \\
+\midrule
+agrawal\_abrupt & R0 & 396.1 $\pm$ 134.6 & 1.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+gaussian\_shift\_abrupt & R0 & 606.7 $\pm$ 168.1 & 0.98 $\pm$ 0.02 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+gaussian\_shift\_abrupt & R1 & 24.9 $\pm$ 9.4 & 0.00 $\pm$ 0.01 & 0.96 $\pm$ 0.08 & 0.92 $\pm$ 0.08 \\
+gaussian\_shift\_abrupt & R2 & 21.7 $\pm$ 5.3 & 0.00 $\pm$ 0.00 & 0.97 $\pm$ 0.04 & 0.83 $\pm$ 0.10 \\
+sea\_abrupt & R0 & 310.6 $\pm$ 68.5 & 0.97 $\pm$ 0.04 & 0.00 $\pm$ 0.00 & 0.00 $\pm$ 0.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
