@@ -86,3 +86,6 @@ This feeds the mandatory AI-use statement.
   test on pre-drift kappa is labelled as not pre-registered) and adjusted `plots.py` (no alarm ticks when
   triggers are mixed, band clipped to the metric's range) with tests. No definition or parameter was changed.
 - 2026-12-09 · WS-B (literature, Beatriz + Verónica) · Claude Code, on branch lit-final, confirmed the missing volumes (SFSC 266, LNCS 5772, Dawid pp. 278–292), checked the ADWIN, κm, Kappa-Temporal, ARF and ParaFIS claims in the full texts and the Lughofer & Angelov 2011, PANFIS and eTS+ claims in the abstracts, corrected two claims, and added ParaFIS after a 2022–2026 search for work that would weaken the novelty claim.
+- 2026-12-09 · Integration (Pedro, at his request) · Claude Code reviewed and merged lit-final (Related Work, second
+  pass; ParaFIS DOI checked on Crossref, section compiles with IEEEtran) and ws-c-analysis (figure fixes, results
+  draft) into m6-protocol (315 tests pass) and regenerated results/warmup/figures (tables unchanged).
