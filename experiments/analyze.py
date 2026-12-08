@@ -2,6 +2,13 @@
 
     .\\.venv\\Scripts\\python.exe -m experiments.analyze --runs results/runs --out results
 
+Final design (1 Dec), with the rule-cap table:
+
+    .\\.venv\\Scripts\\python.exe -m experiments.analyze --runs results/runs_warmup
+        --out results/analysis_warmup --maxrules results/runs_warmup_maxrules10
+        results/runs_warmup_maxrules20 results/runs_warmup_maxrules50
+        --timing results/runs_warmup_timing
+
 Reads every run folder under --runs and writes, under --out:
 
   tables/metrics_per_run.csv         one row per run, every metric (metrics.run_summary)
@@ -10,10 +17,21 @@ Reads every run folder under --runs and writes, under --out:
   tables/friedman_within_streams.csv Friedman test + average ranks, per stream and metric
   tables/wilcoxon_vs_control.csv     Wilcoxon + Holm + Cliff's delta against the control
   tables/friedman_across_streams.csv Friedman over the stream means + ranks + CD, per metric
+  tables/oracle_metrics_per_run.csv  the oracle runs + the control runs they are compared with
+  tables/friedman_oracle.csv         } "recovers better": oracle runs vs the control (R0 of the
+  tables/wilcoxon_oracle_vs_control.csv }  main trigger), on kappa after / drop / recovery
+  tables/maxrules_per_run.csv        (with --maxrules) runs of the rule-cap analysis
   tables/*.tex                       LaTeX (booktabs) tables for the paper, including
-                                     rule_survival.tex (H1: fate of rules created after an alarm)
-  figures/*.pdf                      accuracy around the drift, number of rules, churn,
-                                     recovery box plots (per stream), critical-difference diagram
+                                     maxrules.tex (with --maxrules),
+                                     rule_survival.tex (H1: fate of rules created after an alarm),
+                                     learn_before.tex (kappa before the drift, main trigger) and
+                                     recovery_oracle.tex (recovery after it, oracle trigger)
+  figures/*.pdf                      kappa and accuracy around the drift, number of rules, churn,
+                                     recovery box plots (per stream), kappa around the drift
+                                     for the oracle runs, critical-difference diagrams
+
+Kappa is the main metric since 1 Dec (docs/DECISIONS.md); the accuracy versions stay as
+secondary outputs.
 
 The CSV files contain ALL runs. The comparisons between variants (statistics, LaTeX tables,
 figures) use one trigger only (--trigger, default adwin) plus the baseline, because mixing
@@ -36,6 +54,15 @@ from src.analysis import plots, stats, tables
 # Metrics that are compared between variants: (column of metrics_per_run, higher is better?,
 # decimals in the LaTeX table, caption).
 COMPARED = [
+    # Main metrics since 1 Dec (kappa, DECISIONS.md); the accuracy versions stay as secondary.
+    ("kappa", True, 3, "Cohen's $\\kappa$ after the warm-up (mean $\\pm$ std over seeds)."),
+    ("mean_kappa_post", True, 3,
+     "Cohen's $\\kappa$ over the 2000 samples after the drift (mean $\\pm$ std over seeds)."),
+    ("mean_k_drop", False, 3,
+     "Drop of windowed $\\kappa$ after the drift (mean $\\pm$ std over seeds)."),
+    ("mean_k_recovery_time", False, 0,
+     "Recovery time on windowed $\\kappa$ in samples (threshold $0.9L$; mean $\\pm$ std over "
+     "seeds; censored runs enter as lower bounds)."),
     ("accuracy", True, 3, "Prequential accuracy (mean $\\pm$ std over seeds)."),
     ("mean_recovery_time", False, 0,
      "Recovery time in samples (mean $\\pm$ std over seeds; censored runs enter as lower bounds)."),
@@ -46,6 +73,79 @@ COMPARED = [
      "Accuracy change after a false alarm (mean $\\pm$ std over seeds)."),
     ("us_per_sample", False, 1, "Runtime per sample in microseconds (mean $\\pm$ std over seeds)."),
 ]
+
+# "Recovers better after the drift": compared on the ORACLE runs, where every response fires
+# exactly at the drift point, so before the drift each oracle run is the R0 run (DECISIONS.md).
+# (column, higher is better?, header, decimals)
+ORACLE_COMPARED = [
+    ("mean_kappa_post", True, "$\\kappa$ after", 3),
+    ("mean_k_drop", False, "$\\kappa$ drop", 3),
+    ("mean_k_recovery_time", False, "Recovery", 0),
+]
+KEYS = [("stream", "Stream"), ("variant", "Variant")]
+
+
+# Rule-cap analysis (DECISIONS.md: max_rules 5 / 10 / 20 / 50). (column, header, decimals)
+MAXRULES_COLUMNS = [
+    ("mean_kappa_learn_before", "$\\kappa$ before", 3),
+    ("mean_kappa_post", "$\\kappa$ after", 3),
+    ("mean_created_after_drift", "Created", 0),
+    ("mean_frac_new_removed_same_step", "Removed same step", 2),
+    ("mean_frac_new_alive_100", "Alive $\\geq$100", 2),
+    ("us_per_sample", "$\\mu$s/sample", 1),
+]
+
+
+def maxrules_summary(main: pd.DataFrame, maxrules_dirs: list[Path], timing_dir: Path | None,
+                     trigger: str, W: int, H: int, Hc: int,
+                     skip_incomplete: bool) -> pd.DataFrame:
+    """One row per run of the rule-cap analysis.
+
+    The max_rules folders (one per value, e.g. results/runs_warmup_maxrules10) give the runs
+    with more rules; the main runs give max_rules = 5 for the same (stream, variant) pairs.
+    Runtime: the main runs were made in parallel (--jobs 6), so their us_per_sample is NOT
+    comparable and is replaced by the one of the sequential timing run (same stream, variant,
+    seed) from ``timing_dir``, or NaN without it. The max_rules folders were run with --jobs 1.
+    """
+    frames = []
+    for d in maxrules_dirs:
+        print(f"[analyze] max_rules: loading {d} ...")
+        frames.append(m.summarize_runs(m.load_runs(d, skip_incomplete=skip_incomplete),
+                                       W=W, H=H, Hc=Hc))
+    extra = pd.concat(frames, ignore_index=True)
+    extra = extra[extra["trigger"] == trigger]
+    pairs = set(zip(extra["stream"], extra["variant"]))
+    in_pairs = pd.Series([p in pairs for p in zip(main["stream"], main["variant"])],
+                         index=main.index)
+    base = main[(main["trigger"] == trigger) & (main["max_rules"] == m.DEFAULT_MAX_RULES)
+                & in_pairs].copy()
+    base["us_per_sample"] = float("nan")
+    if timing_dir is not None:
+        timing = m.summarize_runs(m.load_runs(timing_dir, skip_incomplete=skip_incomplete),
+                                  W=W, H=H, Hc=Hc)
+        timing = timing[timing["max_rules"] == m.DEFAULT_MAX_RULES]
+        us = {(s, v, k): u for s, v, k, u in
+              zip(timing["stream"], timing["variant"], timing["seed"], timing["us_per_sample"])}
+        base["us_per_sample"] = [us.get(key, float("nan")) for key in
+                                 zip(base["stream"], base["variant"], base["seed"])]
+    both = pd.concat([base, extra], ignore_index=True)
+    dup = both.duplicated(["stream", "variant", "max_rules", "seed"])
+    if dup.any():
+        raise ValueError("the same (stream, variant, max_rules, seed) appears twice in the "
+                         f"max_rules analysis, e.g. {both.loc[dup, 'run_id'].iloc[0]}; "
+                         "is max_rules = 5 also in one of the --maxrules folders?")
+    return both
+
+
+def oracle_set(summary: pd.DataFrame, control: str, trigger: str) -> pd.DataFrame:
+    """Oracle runs plus the control (R0) runs of the main trigger, on the streams that have
+    oracle runs. There is no R0/oracle run: R0 never changes the model, so R0 with any trigger
+    is the same model, and its runs of the main trigger serve as the paired control (same
+    stream and seed)."""
+    is_oracle = summary["trigger"] == "oracle"
+    streams = set(summary.loc[is_oracle, "stream"])
+    ctrl = (summary["variant"] == control) & (summary["trigger"] == trigger)
+    return summary[(is_oracle | ctrl) & summary["stream"].isin(streams)]
 
 
 def _existing_outputs(out: Path) -> list[Path]:
@@ -64,9 +164,17 @@ def _write_csv(df: pd.DataFrame, path: Path, written: list[Path]) -> None:
 
 def analyze(runs_dir: Path, out: Path, trigger: str = "adwin", control: str = stats.CONTROL,
             W: int = m.W_DEFAULT, H: int = m.H_DEFAULT, Hc: int = m.HC_DEFAULT,
-            force: bool = False, skip_incomplete: bool = False) -> list[Path]:
-    """Do everything described in the module docstring; return the list of files written."""
+            force: bool = False, skip_incomplete: bool = False,
+            maxrules_dirs: list[Path] | tuple = (), timing_dir: Path | None = None) -> list[Path]:
+    """Do everything described in the module docstring; return the list of files written.
+
+    ``maxrules_dirs`` (optional): run folders with more rules (one per max_rules value); they
+    are put next to the max_rules = 5 runs of ``runs_dir`` in maxrules.tex / maxrules_per_run.csv.
+    ``timing_dir`` (optional): the sequential timing runs, source of us/sample for max_rules = 5.
+    """
     runs_dir, out = Path(runs_dir), Path(out)
+    if timing_dir and not maxrules_dirs:
+        raise ValueError("--timing is only used by the max_rules table: pass --maxrules too")
     existing = _existing_outputs(out)
     if existing and not force:
         raise FileExistsError(
@@ -154,9 +262,9 @@ def analyze(runs_dir: Path, out: Path, trigger: str = "adwin", control: str = st
                    "cd": res["cd"]}
             row.update({f"rank_{v}": float(r) for v, r in res["ranks"].items()})
             across_rows.append(row)
-            if metric == "accuracy":
+            if metric in ("kappa", "accuracy"):
                 written.append(plots.plot_cd_diagram(res["ranks"], res["nemenyi"],
-                                                     fdir / "cd_accuracy.pdf", force))
+                                                     fdir / f"cd_{metric}.pdf", force))
         else:
             print(f"[analyze] across-stream test skipped for {metric}: needs >= 2 streams with "
                   f">= 3 variants, found {matrix.shape[0]} stream(s) x {matrix.shape[1]} variant(s)")
@@ -165,18 +273,86 @@ def analyze(runs_dir: Path, out: Path, trigger: str = "adwin", control: str = st
                    tdir / "friedman_within_streams.csv", written)
         pairwise = pd.concat(pairwise_all, ignore_index=True)
         _write_csv(pairwise, tdir / "wilcoxon_vs_control.csv", written)
-        rec = pairwise[pairwise["metric"] == "mean_recovery_time"]
-        if len(rec):
-            text = tables.pairwise_table(
-                rec, f"Recovery time: Wilcoxon signed-rank test against {control} "
-                     f"(Holm-corrected).", "tab:wilcoxon_recovery", decimals=0)
-            written.append(tables.write_table(text, tdir / "wilcoxon_recovery.tex", force))
+        for metric, name, what in (("mean_k_recovery_time", "wilcoxon_k_recovery",
+                                    "Recovery time on windowed $\\kappa$"),
+                                   ("mean_recovery_time", "wilcoxon_recovery", "Recovery time")):
+            rec = pairwise[pairwise["metric"] == metric]
+            if len(rec):
+                text = tables.pairwise_table(
+                    rec, f"{what}: Wilcoxon signed-rank test against {control} "
+                         f"(Holm-corrected).", f"tab:{name}", decimals=0)
+                written.append(tables.write_table(text, tdir / f"{name}.tex", force))
     if across_rows:
         _write_csv(pd.DataFrame(across_rows), tdir / "friedman_across_streams.csv", written)
 
-    # ---- 5. figures per stream -------------------------------------------------------------
+    # ---- 5. "learns better before the drift" vs "recovers better after it" ----------------
+    # Before: kappa over the 1000 samples before the drift, in the runs of the main trigger
+    # (ADWIN also fires before the drift, so the responses change the model there too).
+    drifting = sel[sel["n_drifts"] > 0]
+    if drifting["mean_kappa_learn_before"].notna().any():
+        text = tables.columns_table(
+            drifting, KEYS,
+            [("mean_kappa_learn_before", "$\\kappa$ before", 3), ("n_alarms", "Alarms", 1),
+             ("mean_detection_delay", "Delay", 0)],
+            f"Learning before the drift ({trigger} runs): Cohen's $\\kappa$ over the "
+            f"{m.LEARN_LEN} samples before the drift, number of alarms per run and detection "
+            f"delay (mean $\\pm$ std over seeds).", "tab:learn_before")
+        written.append(tables.write_table(text, tdir / "learn_before.tex", force))
+    # After: oracle runs, where the response fires exactly at the drift point.
+    orc = oracle_set(summary[~summary["run_id"].isin(never_fired)], control, trigger)
+    if (orc["trigger"] == "oracle").any():
+        _write_csv(orc, tdir / "oracle_metrics_per_run.csv", written)
+        text = tables.columns_table(
+            orc, KEYS,
+            [(c, h, dec) for c, _, h, dec in ORACLE_COMPARED]
+            + [("n_k_censored", "Censored", 1), ("mean_kappa_learn_before", "$\\kappa$ before", 3)],
+            f"Recovery after the drift with the oracle trigger (responses fire exactly at the "
+            f"drift; {control} = no response, from its {trigger} runs). Mean $\\pm$ std over "
+            f"seeds; censored recoveries enter as lower bounds.", "tab:recovery_oracle")
+        written.append(tables.write_table(text, tdir / "recovery_oracle.tex", force))
+        o_streams = sorted(s for s in orc["stream"].unique()
+                           if control in set(orc.loc[orc["stream"] == s, "variant"])
+                           and orc.loc[orc["stream"] == s, "variant"].nunique() >= 2)
+        fr_o, pw_o = [], []
+        for metric, higher, _, _ in ORACLE_COMPARED:
+            if o_streams:
+                fr, pw = stats.compare_within_streams(orc, metric, higher, control,
+                                                      streams=o_streams)
+                fr_o.append(fr)
+                pw_o.append(pw)
+        if fr_o:
+            _write_csv(pd.concat(fr_o, ignore_index=True), tdir / "friedman_oracle.csv", written)
+            _write_csv(pd.concat(pw_o, ignore_index=True),
+                       tdir / "wilcoxon_oracle_vs_control.csv", written)
+        orc_ids = set(orc["run_id"])
+        orc_runs = [r for r in runs if r.run_id in orc_ids]
+        for stream in sorted(orc["stream"].unique()):
+            written.append(plots.plot_accuracy_around_drift(
+                orc_runs, stream, fdir / f"kappa_oracle_{stream}.pdf", W=W, force=force,
+                metric="kappa"))
+    else:
+        print("[analyze] no oracle runs: recovery_oracle.tex not written")
+
+    # ---- 5b. rule cap: max_rules = 5 next to the folders with more rules --------------------
+    if maxrules_dirs:
+        mr = maxrules_summary(summary, [Path(p) for p in maxrules_dirs],
+                              Path(timing_dir) if timing_dir else None, trigger, W, H, Hc,
+                              skip_incomplete)
+        _write_csv(mr, tdir / "maxrules_per_run.csv", written)
+        text = tables.columns_table(
+            mr, KEYS + [("max_rules", "Max rules")], MAXRULES_COLUMNS,
+            f"Effect of the rule cap ({trigger} runs): Cohen's $\\kappa$ over the {m.LEARN_LEN} "
+            f"samples before and the {m.POST_LEN} samples after the drift, rules created in the "
+            f"{m.STRUCT_LEN} samples after the drift, share of them deleted in the step they were "
+            f"created and share alive {m.ALIVE_AFTER} samples later, and runtime per sample from "
+            f"sequential runs (mean $\\pm$ std over seeds).", "tab:maxrules")
+        written.append(tables.write_table(text, tdir / "maxrules.tex", force))
+
+    # ---- 6. figures per stream -------------------------------------------------------------
     for stream in streams:
         print(f"[analyze] figures for {stream} ...")
+        written.append(plots.plot_accuracy_around_drift(
+            sel_runs, stream, fdir / f"kappa_{stream}.pdf", W=W, force=force, metric="kappa"))
         written.append(plots.plot_accuracy_around_drift(
             sel_runs, stream, fdir / f"accuracy_{stream}.pdf", W=W, force=force))
         written.append(plots.plot_n_rules(sel_runs, stream, fdir / f"n_rules_{stream}.pdf",
@@ -209,9 +385,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--force", action="store_true", help="replace existing outputs")
     parser.add_argument("--skip-incomplete", action="store_true",
                         help="skip run folders without summary.json instead of failing")
+    parser.add_argument("--maxrules", type=Path, nargs="+", default=(),
+                        help="run folders with more rules, e.g. results/runs_warmup_maxrules10 "
+                             "results/runs_warmup_maxrules20 ...; adds maxrules.tex")
+    parser.add_argument("--timing", type=Path, default=None,
+                        help="sequential timing runs (results/runs_warmup_timing): us/sample "
+                             "for max_rules = 5 in maxrules.tex")
     args = parser.parse_args(argv)
     analyze(args.runs, args.out, args.trigger, args.control, args.W, args.H, args.Hc,
-            args.force, args.skip_incomplete)
+            args.force, args.skip_incomplete, args.maxrules, args.timing)
     return 0
 
 

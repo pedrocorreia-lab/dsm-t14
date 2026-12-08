@@ -131,6 +131,41 @@ def survival_table(summary: pd.DataFrame, caption: str, label: str,
     return latex_table(header, rows, caption, label, column_format="ll" + "r" * (len(header) - 2))
 
 
+def columns_table(summary: pd.DataFrame, keys: list[tuple[str, str]],
+                  metrics: list[tuple[str, str, int]], caption: str, label: str) -> str:
+    """One row per group, one column per metric, each cell 'mean +/- std' over the seeds.
+
+    keys    : [(column, header)], e.g. [("stream", "Stream"), ("variant", "Variant")]; rows are
+              sorted by these columns, with variants in the fixed order baseline, R0, ..., R4.
+    metrics : [(column, header, decimals)]. A cell without data shows '--'.
+    Used for the "learned before / recovered after" tables and the max_rules table.
+    """
+    cols = [k for k, _ in keys]
+    for col in cols + [c for c, _, _ in metrics]:
+        if col not in summary.columns:
+            raise KeyError(f"summary table has no column '{col}'")
+    g = summary.groupby(cols, sort=False)
+    stats = {c: g[c].agg(mean="mean", std="std") for c, _, _ in metrics}
+    def sort_key(group: tuple) -> tuple:
+        # Variants in the fixed order (unknown ones last, alphabetically); other columns as is.
+        return tuple((VARIANT_ORDER.index(v) if v in VARIANT_ORDER else len(VARIANT_ORDER), v)
+                     if c == "variant" else (0, v) for c, v in zip(cols, group))
+
+    groups = [k if isinstance(k, tuple) else (k,) for k in g.groups.keys()]
+    order = sorted(groups, key=sort_key)
+    rows = []
+    for key in order:
+        idx = key if len(cols) > 1 else key[0]
+        row = [latex_escape(v) for v in key]
+        for c, _, decimals in metrics:
+            mean, std = stats[c].loc[idx, "mean"], stats[c].loc[idx, "std"]
+            row.append(format_mean_std(mean, std, decimals))
+        rows.append(row)
+    header = [h for _, h in keys] + [h for _, h, _ in metrics]
+    return latex_table(header, rows, caption, label,
+                       column_format="l" * len(keys) + "r" * len(metrics))
+
+
 def pairwise_table(pairwise: pd.DataFrame, caption: str, label: str, decimals: int = 1) -> str:
     """Wilcoxon-vs-control results (stats.compare_within_streams): one row per stream and
     variant with the median difference, raw p, Holm-adjusted p and Cliff's delta."""

@@ -140,3 +140,43 @@ def test_write_table_does_not_overwrite(tmp_path):
     with pytest.raises(FileExistsError):
         tb.write_table("y", out)
     assert tb.write_table("y", out, force=True).read_text() == "y"
+
+
+# ----------------------------------------------------------------------------------------------
+# Added for the final protocol (1 Dec): kappa figure, mixed triggers, columns_table
+# ----------------------------------------------------------------------------------------------
+def test_kappa_figure_and_bad_metric(data, tmp_path):
+    assert is_pdf(p.plot_accuracy_around_drift(data["runs"], "sea_abrupt", tmp_path / "k.pdf",
+                                               metric="kappa"))
+    with pytest.raises(ValueError, match="metric"):
+        p.plot_accuracy_around_drift(data["runs"], "sea_abrupt", tmp_path / "x.pdf",
+                                     metric="f1")
+
+
+def test_same_variant_and_seed_twice_is_refused_mixed_triggers_across_variants_allowed(tmp_path):
+    fk.make_protocol_results(tmp_path / "res", seeds=(1,))
+    runs = m.load_runs(tmp_path / "res" / "runs")
+    shift = [r for r in runs if r.stream == fk.PROTO_STREAM]
+    # R1/adwin and R1/oracle for the same seed: would be averaged into one curve.
+    with pytest.raises(ValueError, match="twice for the same seed"):
+        p.plot_accuracy_around_drift(shift, fk.PROTO_STREAM, tmp_path / "bad.pdf")
+    # Oracle figure: R1/R2 oracle + R0 adwin is fine.
+    oracle = [r for r in shift if r.trigger == "oracle" or r.variant == "R0"]
+    assert is_pdf(p.plot_accuracy_around_drift(oracle, fk.PROTO_STREAM, tmp_path / "ok.pdf",
+                                               metric="kappa"))
+
+
+def test_columns_table_exact_text():
+    df = pd.DataFrame({"stream": ["s_a"] * 4, "variant": ["R1", "R1", "R0", "R0"],
+                       "max_rules": [5, 5, 5, 5], "x": [0.5, 0.7, 0.1, 0.1],
+                       "y": [10.0, 20.0, float("nan"), float("nan")]})
+    text = tb.columns_table(df, [("stream", "Stream"), ("variant", "Variant")],
+                            [("x", "X", 2), ("y", "Y", 0)], "Cap.", "tab:c")
+    lines = text.splitlines()
+    i = lines.index(r"\midrule")
+    # R0 before R1 (fixed order); R0 has no y -> '--'.
+    assert lines[i + 1] == r"s\_a & R0 & 0.10 $\pm$ 0.00 & -- \\"
+    assert lines[i + 2] == r"s\_a & R1 & 0.60 $\pm$ 0.14 & 15 $\pm$ 7 \\"
+    assert r"\begin{tabular}{llrr}" in text
+    with pytest.raises(KeyError, match="nope"):
+        tb.columns_table(df, [("stream", "Stream")], [("nope", "N", 1)], "c", "l")

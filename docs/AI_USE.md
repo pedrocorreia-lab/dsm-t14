@@ -65,3 +65,11 @@ This feeds the mandatory AI-use statement.
 - 2026-12-08 · Paper (Pedro, at his request) · Claude Code merged ws-b-runner (Related Work) into m6-protocol, checked
   all 27 DOIs against Crossref and compiled the section with IEEEtran; it moved three `% TODO` comments out of their
   BibTeX entries (bibtex errors) and corrected the §2.4 kappa sentence (a constant classifier has κ = 0).
+- 2026-11-27 · WS-C (Ana) · Claude Code reinstalled the environment from the lock file (70 tests
+  pass), reviewed PR #1 (WS-A) locally with git, as `gh` is not installed, and ran its tests in a
+  scratch export. It wrote `review_PR1_WS-A.md` (not committed, not published) and proposed the M8
+  analysis plan; no analysis code was changed.
+- 2026-12-01 · WS-C (Ana) · Claude Code implemented the three analysis changes of the frozen protocol
+  (kappa-based drop/recovery with "not learned", learning-before vs oracle recovery tables and tests,
+  max_rules table), a second fake result set with hand-computed kappa values, and a 50x faster
+  `rule_survival`; checked end to end on small real runs of the m6-protocol runner (scratch copy).

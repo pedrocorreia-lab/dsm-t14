@@ -116,6 +116,63 @@ def test_fails_loudly_when_no_random_run_ever_fired(tmp_path):
         an.analyze(d / "runs", d, trigger="random")
 
 
+@pytest.fixture(scope="module")
+def analysed_protocol(tmp_path_factory):
+    """The final-design fake set (warm-up, oracle runs, max_rules and timing folders)."""
+    d = tmp_path_factory.mktemp("proto_results")
+    fk.make_protocol_results(d)
+    written = an.analyze(d / "runs", d / "out")
+    return d, written
+
+
+def test_learn_before_and_oracle_outputs_are_written(analysed_protocol):
+    d, written = analysed_protocol
+    names = {p.relative_to(d / "out").as_posix() for p in written}
+    for expected in ["tables/learn_before.tex", "tables/recovery_oracle.tex",
+                     "tables/oracle_metrics_per_run.csv", "tables/friedman_oracle.csv",
+                     "tables/wilcoxon_oracle_vs_control.csv", "tables/kappa.tex",
+                     "tables/mean_k_recovery_time.tex", "tables/wilcoxon_k_recovery.tex",
+                     "figures/kappa_shift_abrupt.pdf", "figures/kappa_oracle_shift_abrupt.pdf"]:
+        assert expected in names, expected
+
+
+def test_oracle_set_is_oracle_runs_plus_the_r0_control(analysed_protocol):
+    d, _ = analysed_protocol
+    orc = pd.read_csv(d / "out" / "tables" / "oracle_metrics_per_run.csv")
+    assert set(zip(orc["variant"], orc["trigger"])) == {
+        ("R0", "adwin"), ("R1", "oracle"), ("R2", "oracle")}
+    assert set(orc["stream"]) == {"shift_abrupt"}          # flat_abrupt has no oracle runs
+    row = orc[(orc["variant"] == "R1") & (orc["seed"] == 1)].iloc[0]
+    assert row["mean_kappa_post"] == pytest.approx(0.68)    # see test_analysis_kappa.py
+    assert row["mean_kappa_learn_before"] == pytest.approx(0.8)   # = R0 before the drift
+
+
+def test_oracle_statistics_against_r0(analysed_protocol):
+    d, _ = analysed_protocol
+    pw = pd.read_csv(d / "out" / "tables" / "wilcoxon_oracle_vs_control.csv")
+    assert set(pw["variant"]) == {"R1", "R2"}
+    row = pw[(pw["metric"] == "mean_kappa_post") & (pw["variant"] == "R1")].iloc[0]
+    # 3 seeds, R1 better than R0 on every one: smallest two-sided p is 0.25, |delta| = 1.
+    assert row["p"] == pytest.approx(0.25) and abs(row["cliffs_delta"]) == 1.0
+
+
+def test_learn_before_shows_the_cost_of_reacting_to_a_false_alarm(analysed_protocol):
+    d, _ = analysed_protocol
+    per_run = pd.read_csv(d / "out" / "tables" / "metrics_per_run.csv").set_index("run_id")
+    before = lambda v, t: per_run.loc[fk.run_id_of("shift_abrupt", 1, v, t),
+                                      "mean_kappa_learn_before"]
+    assert before("R1", "adwin") == pytest.approx(0.6)
+    assert before("R0", "adwin") == pytest.approx(0.8) == before("R1", "oracle")
+    text = (d / "out" / "tables" / "learn_before.tex").read_text(encoding="utf-8")
+    assert "shift\\_abrupt & R1 & 0.600 $\\pm$ 0.000" in text
+
+
+def test_no_oracle_runs_means_no_oracle_outputs(analysed):
+    d, written = analysed
+    names = {p.name for p in written}
+    assert "recovery_oracle.tex" not in names and "friedman_oracle.csv" not in names
+
+
 def test_command_line_on_a_minimal_result_set(tmp_path, capsys):
     # Like mve.yaml: one stream, baseline + R0 + R1. Too few variants for Friedman and too few
     # streams for the across-stream test: both are skipped with a message, not with a crash.
@@ -134,3 +191,54 @@ def test_command_line_on_a_minimal_result_set(tmp_path, capsys):
     assert not (out / "tables" / "friedman_across_streams.csv").exists()
     pw = pd.read_csv(out / "tables" / "wilcoxon_vs_control.csv")
     assert set(pw["variant"]) == {"R1"}
+
+
+# ----------------------------------------------------------------------------------------------
+# Rule-cap table (max_rules 5 from the main folder + folders with more rules)
+# ----------------------------------------------------------------------------------------------
+@pytest.fixture(scope="module")
+def maxrules_out(analysed_protocol):
+    d, _ = analysed_protocol
+    out = d / "out_maxrules"
+    an.main(["--runs", str(d / "runs"), "--out", str(out),
+             "--maxrules", str(d / "runs_maxrules10"), "--timing", str(d / "runs_timing")])
+    return d, out
+
+
+def test_maxrules_table_rows_and_known_values(maxrules_out):
+    _, out = maxrules_out
+    mr = pd.read_csv(out / "tables" / "maxrules_per_run.csv")
+    # Only the (stream, variant) pairs of the max_rules folders: shift_abrupt R0 and R1.
+    assert set(zip(mr["variant"], mr["max_rules"])) == {("R0", 5), ("R1", 5), ("R0", 10),
+                                                       ("R1", 10)}
+    assert set(mr["stream"]) == {"shift_abrupt"} and len(mr) == 12        # 4 x 3 seeds
+    row = lambda v, k: mr[(mr["variant"] == v) & (mr["max_rules"] == k) & (mr["seed"] == 1)].iloc[0]
+    # max_rules 5, R0 never recovers: kappa 0 after the drift. max_rules 10, R0 recovers after
+    # 600: [3000, 3600) 300 correct + [3600, 5000) 1260 correct -> accuracy 0.78 -> kappa 0.56.
+    assert row("R0", 5)["mean_kappa_post"] == pytest.approx(0.0)
+    assert row("R0", 10)["mean_kappa_post"] == pytest.approx(0.56)
+    # us/sample: max_rules 5 from the sequential timing runs, not from the parallel main runs.
+    assert row("R0", 5)["us_per_sample"] == fk.TIMING_US["R0"]
+    assert row("R1", 10)["us_per_sample"] == fk.MAXRULES_US["R1"]
+    assert row("R0", 5)["mean_frac_new_removed_same_step"] == 1.0     # H1 signature
+    text = (out / "tables" / "maxrules.tex").read_text(encoding="utf-8")
+    assert r"shift\_abrupt & R0 & 5 & " in text and r"shift\_abrupt & R0 & 10 & " in text
+    lines = [line for line in text.splitlines() if line.startswith(r"shift\_abrupt")]
+    assert [line.split(" & ")[1:3] for line in lines] == [["R0", "5"], ["R0", "10"],
+                                                          ["R1", "5"], ["R1", "10"]]
+
+
+def test_maxrules_without_timing_leaves_runtime_empty(analysed_protocol, tmp_path):
+    d, _ = analysed_protocol
+    an.analyze(d / "runs", tmp_path / "o", maxrules_dirs=[d / "runs_maxrules10"])
+    mr = pd.read_csv(tmp_path / "o" / "tables" / "maxrules_per_run.csv")
+    assert mr.loc[mr["max_rules"] == 5, "us_per_sample"].isna().all()
+
+
+def test_maxrules_fails_loudly(analysed_protocol, tmp_path):
+    d, _ = analysed_protocol
+    with pytest.raises(ValueError, match="pass --maxrules too"):
+        an.analyze(d / "runs", tmp_path / "a", timing_dir=d / "runs_timing")
+    # The timing folder holds max_rules = 5 runs: passing it as a max_rules folder duplicates them.
+    with pytest.raises(ValueError, match="appears twice"):
+        an.analyze(d / "runs", tmp_path / "b", maxrules_dirs=[d / "runs_timing"])
