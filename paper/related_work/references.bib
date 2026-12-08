@@ -1,0 +1,323 @@
+% references.bib -- Related Work, DSM Topic 14 (WS-B: Beatriz + Veronica)
+%
+% Every entry below was checked against the DOI record on Crossref (api.crossref.org) on
+% 2026-12-08; extra checks (web search) are noted in REFERENCES_CHECK.md. Fields that could
+% not be confirmed are marked with a "% TODO verify" comment. Do not add an entry here
+% without a verified DOI or URL (CLAUDE.md: never invent a reference).
+
+% ---------------------------------------------------------------------------
+% Evolving fuzzy and neuro-fuzzy systems
+% ---------------------------------------------------------------------------
+
+@article{angelov2004ets,
+  author  = {Angelov, Plamen P. and Filev, Dimitar P.},
+  title   = {An Approach to Online Identification of {Takagi-Sugeno} Fuzzy Models},
+  journal = {IEEE Transactions on Systems, Man, and Cybernetics, Part B (Cybernetics)},
+  volume  = {34},
+  number  = {1},
+  pages   = {484--498},
+  year    = {2004},
+  doi     = {10.1109/TSMCB.2003.817053}
+}
+
+@article{kasabov2002denfis,
+  author  = {Kasabov, Nikola K. and Song, Qun},
+  title   = {{DENFIS}: Dynamic Evolving Neural-Fuzzy Inference System and Its Application for Time-Series Prediction},
+  journal = {IEEE Transactions on Fuzzy Systems},
+  volume  = {10},
+  number  = {2},
+  pages   = {144--154},
+  year    = {2002},
+  doi     = {10.1109/91.995117}
+}
+
+@article{lughofer2008flexfis,
+  author  = {Lughofer, Edwin},
+  title   = {{FLEXFIS}: A Robust Incremental Learning Approach for Evolving {Takagi--Sugeno} Fuzzy Models},
+  journal = {IEEE Transactions on Fuzzy Systems},
+  volume  = {16},
+  number  = {6},
+  pages   = {1393--1410},
+  year    = {2008},
+  doi     = {10.1109/TFUZZ.2008.925908}
+}
+
+@book{lughofer2011book,
+  author    = {Lughofer, Edwin},
+  title     = {Evolving Fuzzy Systems -- Methodologies, Advanced Concepts and Applications},
+  series    = {Studies in Fuzziness and Soft Computing},
+  publisher = {Springer},
+  address   = {Berlin, Heidelberg},
+  year      = {2011},
+  doi       = {10.1007/978-3-642-18087-3}
+  % TODO verify: series volume number (not given by Crossref)
+}
+
+@article{skrjanc2019survey,
+  author  = {{\v{S}}krjanc, Igor and Iglesias, Jose Antonio and Sanchis, Araceli and Leite, Daniel and Lughofer, Edwin and Gomide, Fernando},
+  title   = {Evolving Fuzzy and Neuro-Fuzzy Approaches in Clustering, Regression, Identification, and Classification: A Survey},
+  journal = {Information Sciences},
+  volume  = {490},
+  pages   = {344--368},
+  year    = {2019},
+  doi     = {10.1016/j.ins.2019.03.060}
+}
+
+@article{angelov2008eclass,
+  author  = {Angelov, Plamen P. and Zhou, Xiaowei},
+  title   = {Evolving Fuzzy-Rule-Based Classifiers From Data Streams},
+  journal = {IEEE Transactions on Fuzzy Systems},
+  volume  = {16},
+  number  = {6},
+  pages   = {1462--1475},
+  year    = {2008},
+  doi     = {10.1109/TFUZZ.2008.925904}
+}
+
+@article{angelov2008architectures,
+  author  = {Angelov, Plamen and Lughofer, Edwin and Zhou, Xiaowei},
+  title   = {Evolving Fuzzy Classifiers Using Different Model Architectures},
+  journal = {Fuzzy Sets and Systems},
+  volume  = {159},
+  pages   = {3160--3182},
+  year    = {2008},
+  doi     = {10.1016/j.fss.2008.06.019}
+}
+
+@article{souza2021enfsuni0,
+  author  = {de Campos Souza, Paulo Vitor and Lughofer, Edwin},
+  title   = {An Evolving Neuro-Fuzzy System Based on Uni-Nullneurons with Advanced Interpretability Capabilities},
+  journal = {Neurocomputing},
+  volume  = {451},
+  pages   = {231--251},
+  year    = {2021},
+  doi     = {10.1016/j.neucom.2021.04.065}
+}
+
+@inproceedings{souza2026unimneuron,
+  author    = {de Campos Souza, Paulo Vitor},
+  title     = {{UnimNeuron}: Automatic Connective Selection for Interpretable Neuro-Fuzzy Rules},
+  booktitle = {2026 IEEE International Conference on Fuzzy Systems (FUZZ-IEEE)},
+  address   = {Maastricht, Netherlands},
+  pages     = {1--8},
+  year      = {2026},
+  doi       = {10.1109/fuzz69877.2026.11626369}
+}
+
+@misc{unimneuron2026code,
+  author       = {de Campos Souza, Paulo Vitor},
+  title        = {{UnimNeuron-EvolvingNF}: source code (file {ENF\_UnimNeuron\_Safe.py})},
+  howpublished = {\url{https://github.com/pdecampossouza/UnimNeuron-EvolvingNF}},
+  note         = {Commit 46332f735edb0c327c000b9f531baef623a52271},
+  year         = {2026}
+}
+
+@article{gu2018adp,
+  author  = {Gu, Xiaowei and Angelov, Plamen P. and Pr{\'\i}ncipe, Jos{\'e} C.},
+  title   = {A Method for Autonomous Data Partitioning},
+  journal = {Information Sciences},
+  volume  = {460--461},
+  pages   = {65--82},
+  year    = {2018},
+  doi     = {10.1016/j.ins.2018.05.030}
+}
+
+% ---------------------------------------------------------------------------
+% Structural adaptation: growing, pruning, merging, drift handling
+% ---------------------------------------------------------------------------
+
+@article{rong2006safis,
+  author  = {Rong, Hai-Jun and Sundararajan, N. and Huang, Guang-Bin and Saratchandran, P.},
+  title   = {Sequential Adaptive Fuzzy Inference System ({SAFIS}) for Nonlinear System Identification and Prediction},
+  journal = {Fuzzy Sets and Systems},
+  volume  = {157},
+  number  = {9},
+  pages   = {1260--1275},
+  year    = {2006},
+  doi     = {10.1016/j.fss.2005.12.011}
+}
+
+@article{lughofer2011redundancies,
+  author  = {Lughofer, Edwin and Bouchot, Jean-Luc and Shaker, Ammar},
+  title   = {On-line Elimination of Local Redundancies in Evolving Fuzzy Systems},
+  journal = {Evolving Systems},
+  volume  = {2},
+  number  = {3},
+  pages   = {165--187},
+  year    = {2011},
+  doi     = {10.1007/s12530-011-9032-3}
+}
+
+@article{lughofer2011drifts,
+  author  = {Lughofer, Edwin and Angelov, Plamen},
+  title   = {Handling Drifts and Shifts in On-line Data Streams with Evolving Fuzzy Systems},
+  journal = {Applied Soft Computing},
+  volume  = {11},
+  number  = {2},
+  pages   = {2057--2068},
+  year    = {2011},
+  doi     = {10.1016/j.asoc.2010.07.003}
+}
+
+@article{angelov2011etsplus,
+  author  = {Angelov, Plamen},
+  title   = {Fuzzily Connected Multimodel Systems Evolving Autonomously From Data Streams},
+  journal = {IEEE Transactions on Systems, Man, and Cybernetics, Part B (Cybernetics)},
+  volume  = {41},
+  number  = {4},
+  pages   = {898--910},
+  year    = {2011},
+  doi     = {10.1109/TSMCB.2010.2098866}
+}
+
+@article{pratama2014panfis,
+  author  = {Pratama, Mahardhika and Anavatti, Sreenatha G. and Angelov, Plamen P. and Lughofer, Edwin},
+  title   = {{PANFIS}: A Novel Incremental Learning Machine},
+  journal = {IEEE Transactions on Neural Networks and Learning Systems},
+  volume  = {25},
+  number  = {1},
+  pages   = {55--68},
+  year    = {2014},
+  doi     = {10.1109/TNNLS.2013.2271933}
+}
+
+% ---------------------------------------------------------------------------
+% Concept drift: detection and detector-triggered adaptation
+% ---------------------------------------------------------------------------
+
+@inproceedings{bifet2007adwin,
+  author    = {Bifet, Albert and Gavald{\`a}, Ricard},
+  title     = {Learning from Time-Changing Data with Adaptive Windowing},
+  booktitle = {Proceedings of the 2007 SIAM International Conference on Data Mining},
+  pages     = {443--448},
+  year      = {2007},
+  doi       = {10.1137/1.9781611972771.42}
+}
+
+@inproceedings{gama2004ddm,
+  author    = {Gama, Jo{\~a}o and Medas, Pedro and Castillo, Gladys and Rodrigues, Pedro},
+  title     = {Learning with Drift Detection},
+  booktitle = {Advances in Artificial Intelligence -- SBIA 2004},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {3171},
+  pages     = {286--295},
+  publisher = {Springer},
+  year      = {2004},
+  doi       = {10.1007/978-3-540-28645-5_29}
+}
+
+@inproceedings{bifet2009hat,
+  author    = {Bifet, Albert and Gavald{\`a}, Ricard},
+  title     = {Adaptive Learning from Evolving Data Streams},
+  booktitle = {Advances in Intelligent Data Analysis VIII (IDA 2009)},
+  series    = {Lecture Notes in Computer Science},
+  pages     = {249--260},
+  publisher = {Springer},
+  year      = {2009},
+  doi       = {10.1007/978-3-642-03915-7_22}
+  % TODO verify: LNCS volume number (believed 5772, not confirmed)
+}
+
+@article{gomes2017arf,
+  author  = {Gomes, Heitor M. and Bifet, Albert and Read, Jesse and Barddal, Jean Paul and Enembreck, Fabr{\'\i}cio and Pfahringer, Bernhard and Holmes, Geoff and Abdessalem, Talel},
+  title   = {Adaptive Random Forests for Evolving Data Stream Classification},
+  journal = {Machine Learning},
+  volume  = {106},
+  number  = {9--10},
+  pages   = {1469--1495},
+  year    = {2017},
+  doi     = {10.1007/s10994-017-5642-8}
+}
+
+@article{gama2014survey,
+  author  = {Gama, Jo{\~a}o and {\v{Z}}liobait{\.e}, Indr{\.e} and Bifet, Albert and Pechenizkiy, Mykola and Bouchachia, Abdelhamid},
+  title   = {A Survey on Concept Drift Adaptation},
+  journal = {ACM Computing Surveys},
+  volume  = {46},
+  number  = {4},
+  pages   = {44:1--44:37},
+  year    = {2014},
+  doi     = {10.1145/2523813}
+}
+
+@article{lu2019review,
+  author  = {Lu, Jie and Liu, Anjin and Dong, Fan and Gu, Feng and Gama, Jo{\~a}o and Zhang, Guangquan},
+  title   = {Learning under Concept Drift: A Review},
+  journal = {IEEE Transactions on Knowledge and Data Engineering},
+  volume  = {31},
+  number  = {12},
+  pages   = {2346--2363},
+  year    = {2019},
+  doi     = {10.1109/TKDE.2018.2876857}
+}
+
+% ---------------------------------------------------------------------------
+% Prequential evaluation and kappa statistics
+% ---------------------------------------------------------------------------
+
+@article{dawid1984prequential,
+  author  = {Dawid, A. P.},
+  title   = {Present Position and Potential Developments: Some Personal Views: Statistical Theory: The Prequential Approach},
+  journal = {Journal of the Royal Statistical Society. Series A (General)},
+  volume  = {147},
+  number  = {2},
+  pages   = {278--292},
+  year    = {1984},
+  doi     = {10.2307/2981683}
+  % TODO verify: end page 292 (Crossref gives only the first page)
+}
+
+@article{gama2013evaluating,
+  author  = {Gama, Jo{\~a}o and Sebasti{\~a}o, Raquel and Rodrigues, Pedro Pereira},
+  title   = {On Evaluating Stream Learning Algorithms},
+  journal = {Machine Learning},
+  volume  = {90},
+  number  = {3},
+  pages   = {317--346},
+  year    = {2013},
+  doi     = {10.1007/s10994-012-5320-9}
+}
+
+@inproceedings{bifet2015efficient,
+  author    = {Bifet, Albert and de Francisci Morales, Gianmarco and Read, Jesse and Holmes, Geoff and Pfahringer, Bernhard},
+  title     = {Efficient Online Evaluation of Big Data Stream Classifiers},
+  booktitle = {Proceedings of the 21th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining},
+  pages     = {59--68},
+  year      = {2015},
+  doi       = {10.1145/2783258.2783372}
+}
+
+@article{zliobaite2015temporal,
+  author  = {{\v{Z}}liobait{\.e}, Indr{\.e} and Bifet, Albert and Read, Jesse and Pfahringer, Bernhard and Holmes, Geoff},
+  title   = {Evaluation Methods and Decision Theory for Classification of Streaming Data with Temporal Dependence},
+  journal = {Machine Learning},
+  volume  = {98},
+  number  = {3},
+  pages   = {455--482},
+  year    = {2015},
+  doi     = {10.1007/s10994-014-5441-4}
+}
+
+% ---------------------------------------------------------------------------
+% Stream generators (for the Experimental Setup section, not cited in Related Work)
+% ---------------------------------------------------------------------------
+
+@article{agrawal1993database,
+  author  = {Agrawal, Rakesh and Imielinski, Tomasz and Swami, Arun},
+  title   = {Database Mining: A Performance Perspective},
+  journal = {IEEE Transactions on Knowledge and Data Engineering},
+  volume  = {5},
+  number  = {6},
+  pages   = {914--925},
+  year    = {1993},
+  doi     = {10.1109/69.250074}
+}
+
+@inproceedings{street2001sea,
+  author    = {Street, W. Nick and Kim, YongSeog},
+  title     = {A Streaming Ensemble Algorithm ({SEA}) for Large-Scale Classification},
+  booktitle = {Proceedings of the Seventh ACM SIGKDD International Conference on Knowledge Discovery and Data Mining},
+  pages     = {377--382},
+  year      = {2001},
+  doi       = {10.1145/502512.502568}
+}

@@ -58,3 +58,4 @@ This feeds the mandatory AI-use statement.
 - 2026-12-01/02 · Protocol (Pedro, at his request) · Claude Code ran the final experiments (1103 runs, seeds 1-10, none
   dirty, commit 90e03c1), the current analyze.py on every folder and a preliminary kappa summary with the frozen
   definitions (paper/supplementary/diagnostics/prelim_kappa_summary.py); it corrected the run total in DECISIONS.md.
+- 2026-12-08 · WS-B (literature, Beatriz + Verónica) · Claude Code checked each reference's DOI on Crossref (plus web search for missing details) and drafted `paper/related_work/` (Related Work section + references.bib, no invented references), and listed in REFERENCES_CHECK.md the claims still to confirm in the full text.
