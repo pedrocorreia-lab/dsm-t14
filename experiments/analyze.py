@@ -35,7 +35,8 @@ secondary outputs.
 
 The CSV files contain ALL runs. The comparisons between variants (statistics, LaTeX tables,
 figures) use one trigger only (--trigger, default adwin) plus the baseline, because mixing
-triggers would compare different experiments.
+triggers would compare different experiments. A folder with baseline runs only (the
+whole-stream scaling reference, results/runs_global) gets the three CSV files and nothing else.
 
 Existing outputs are never replaced unless --force is given.
 """
@@ -194,6 +195,16 @@ def analyze(runs_dir: Path, out: Path, trigger: str = "adwin", control: str = st
     _write_csv(summary, tdir / "metrics_per_run.csv", written)
     _write_csv(drifts, tdir / "drift_metrics.csv", written)
     _write_csv(alarms, tdir / "alarm_metrics.csv", written)
+
+    # A folder with ONLY baseline runs (results/runs_global, the reproduction reference with
+    # whole-stream scaling) has no variants to compare: the per-run CSV files above are its
+    # whole output. Stop here on purpose, with a message, instead of the "no runs with trigger"
+    # error below, which is kept for folders where the compared runs are really missing.
+    if all(r.variant == "baseline" for r in runs):
+        print(f"[analyze] only baseline runs in {runs_dir}: per-run tables written, "
+              f"no comparison between variants (nothing to compare)")
+        print(f"[analyze] done: {len(written)} files written under {out}")
+        return written
 
     # ---- 2. the comparison set: one trigger + the baseline ---------------------------------
     # Random runs that never fired are copies of R0 (metrics module docstring, "Random, never

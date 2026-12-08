@@ -69,6 +69,26 @@ def test_fails_loudly_on_bad_input(analysed, tmp_path):
         an.analyze(d / "runs", tmp_path / "out2", trigger="oracle")
 
 
+def test_baseline_only_folder_writes_per_run_tables_and_exits_cleanly(tmp_path, capsys):
+    # Like results/runs_global (whole-stream scaling reference): baseline runs only. The per-run
+    # CSV files are the whole output and the command must succeed (exit code 0), not crash.
+    full = tmp_path / "full"
+    fk.make_fake_results(full, seeds=(1, 2))
+    runs = tmp_path / "global" / "runs"
+    runs.mkdir(parents=True)
+    for run in (full / "runs").iterdir():
+        if run.name.split("__")[2] == "baseline":
+            shutil.copytree(run, runs / run.name)
+    out = tmp_path / "global"
+    assert an.main(["--runs", str(runs), "--out", str(out)]) == 0
+    assert "only baseline runs" in capsys.readouterr().out
+    names = sorted(p.name for p in (out / "tables").iterdir())
+    assert names == ["alarm_metrics.csv", "drift_metrics.csv", "metrics_per_run.csv"]
+    assert not (out / "figures").exists()
+    per_run = pd.read_csv(out / "tables" / "metrics_per_run.csv")
+    assert set(per_run["variant"]) == {"baseline"} and len(per_run) == len(list(runs.iterdir()))
+
+
 def test_rule_survival_table_is_written(analysed):
     # H1 table (added after the review of PR #3): R0 rules created after the alarm are all
     # deleted in the same step; R1 keeps them (known values of the fake result set).
