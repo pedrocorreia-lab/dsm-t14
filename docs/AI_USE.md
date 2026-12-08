@@ -85,3 +85,4 @@ This feeds the mandatory AI-use statement.
   wrote `paper/final/results_draft.md` (H1–H3 and R3 with the oracle Wilcoxon–Holm/Friedman results; one extra
   test on pre-drift kappa is labelled as not pre-registered) and adjusted `plots.py` (no alarm ticks when
   triggers are mixed, band clipped to the metric's range) with tests. No definition or parameter was changed.
+- 2026-12-09 · WS-B (literature, Beatriz + Verónica) · Claude Code, on branch lit-final, confirmed the missing volumes (SFSC 266, LNCS 5772, Dawid pp. 278–292), checked the ADWIN, κm, Kappa-Temporal, ARF and ParaFIS claims in the full texts and the Lughofer & Angelov 2011, PANFIS and eTS+ claims in the abstracts, corrected two claims, and added ParaFIS after a 2022–2026 search for work that would weaken the novelty claim.
