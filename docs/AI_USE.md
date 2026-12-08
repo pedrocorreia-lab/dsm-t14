@@ -65,3 +65,4 @@ This feeds the mandatory AI-use statement.
 - 2026-12-08 · Paper (Pedro, at his request) · Claude Code merged ws-b-runner (Related Work) into m6-protocol, checked
   all 27 DOIs against Crossref and compiled the section with IEEEtran; it moved three `% TODO` comments out of their
   BibTeX entries (bibtex errors) and corrected the §2.4 kappa sentence (a constant classifier has κ = 0).
+- 2026-12-09 · WS-B (literature, Beatriz + Verónica) · Claude Code, on branch lit-final, confirmed the missing volumes (SFSC 266, LNCS 5772, Dawid pp. 278–292), checked the ADWIN, κm, Kappa-Temporal, ARF and ParaFIS claims in the full texts and the Lughofer & Angelov 2011, PANFIS and eTS+ claims in the abstracts, corrected two claims, and added ParaFIS after a 2022–2026 search for work that would weaken the novelty claim.
