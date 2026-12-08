@@ -79,3 +79,9 @@ This feeds the mandatory AI-use statement.
 - 2026-12-08 · WS-C + Docs (Pedro, at his request) · Claude Code made analyze.py finish cleanly (exit 0, per-run CSVs
   only) on a folder with baseline runs only, like results/runs_global (+ test; outputs unchanged), and wrote the
   README: installation, exact commands for every final config and the analysis, and where each result is.
+- 2026-12-01 · WS-C (Ana) · Claude Code re-checked PR #1 (WS-A) at `d6905b7` (merge no longer counted as an
+  activation): baseline untouched, 70 tests pass in a scratch export; updated `review_PR1_WS-A.md` (not committed).
+- 2026-12-08 · WS-C (Ana) · Claude Code proposed the final set of 3 tables + 3 figures from results/warmup,
+  wrote `paper/final/results_draft.md` (H1–H3 and R3 with the oracle Wilcoxon–Holm/Friedman results; one extra
+  test on pre-drift kappa is labelled as not pre-registered) and adjusted `plots.py` (no alarm ticks when
+  triggers are mixed, band clipped to the metric's range) with tests. No definition or parameter was changed.
