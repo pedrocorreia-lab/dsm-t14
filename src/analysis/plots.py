@@ -113,13 +113,21 @@ def plot_accuracy_around_drift(runs: list[m.Run], stream: str, out: Path, W: int
     """Sliding-window accuracy (or Cohen's kappa, ``metric="kappa"``) of every variant: mean
     over seeds (line) +/- one standard deviation between seeds (band). The x axis is "samples
     since the drift"; the drift is the vertical line at 0. Alarm positions of all seeds are the
-    small ticks at the bottom.
+    small ticks at the bottom. The band is clipped to the range the metric can take ([0, 1] for
+    accuracy, [-1, 1] for kappa): mean + std can exceed 1, but kappa itself cannot.
+
+    When the runs come from several triggers (the oracle figure: R1-R4/oracle next to the
+    R0 control from its ADWIN runs) no alarm ticks are drawn: the oracle fires exactly at the
+    drift line, and the control's ADWIN alarms do not change the R0 model, so the ticks would
+    only suggest responses that never happened.
 
     On a stream without known drift points the whole stream is drawn against t.
     """
     if metric not in ("accuracy", "kappa"):
         raise ValueError(f"metric must be 'accuracy' or 'kappa', not {metric!r}")
+    lowest = 0.0 if metric == "accuracy" else -1.0
     selected = _runs_of(runs, stream)
+    show_alarms = len({r.trigger for r in selected if r.variant != "baseline"}) <= 1
     n = selected[0].n
     drifts = selected[0].drift_points
     if drifts:
@@ -147,12 +155,12 @@ def plot_accuracy_around_drift(runs: list[m.Run], stream: str, out: Path, W: int
                 with warnings.catch_warnings():
                     warnings.simplefilter("ignore", RuntimeWarning)
                     mean, std = np.nanmean(acc, axis=0), np.nanstd(acc, axis=0)
-            ax.fill_between(x, mean - std, mean + std, color=style["color"], alpha=0.18,
-                            linewidth=0)
+            ax.fill_between(x, np.clip(mean - std, lowest, 1.0), np.clip(mean + std, lowest, 1.0),
+                            color=style["color"], alpha=0.18, linewidth=0)
             ax.plot(x, mean, color=style["color"], linestyle=style["linestyle"], label=variant)
             # Alarm ticks: one thin row per variant just above the x axis (axes coordinates).
             alarms = [a - d for r in vruns for a in r.alarm_ts if lo <= a < hi]
-            if alarms:
+            if alarms and show_alarms:
                 y0 = 0.01 + 0.025 * row
                 ax.vlines(alarms, y0, y0 + 0.02, transform=ax.get_xaxis_transform(),
                           color=style["color"], linewidth=0.8)
@@ -161,9 +169,10 @@ def plot_accuracy_around_drift(runs: list[m.Run], stream: str, out: Path, W: int
         ax.set_xlabel(xlabel)
         ax.set_ylabel(f"{'Accuracy' if metric == 'accuracy' else 'Kappa'} (window {W})")
         ax.set_xlim(x[0], x[-1])
-        # Keep the bottom 18% of the plot free of curves: that strip holds the alarm ticks.
-        ymin, ymax = ax.get_ylim()
-        ax.set_ylim(ymax - (ymax - ymin) / 0.82, ymax)
+        if show_alarms:
+            # Keep the bottom 18% of the plot free of curves: that strip holds the alarm ticks.
+            ymin, ymax = ax.get_ylim()
+            ax.set_ylim(ymax - (ymax - ymin) / 0.82, ymax)
         _legend_above(ax)
         return _save(fig, out, force)
 

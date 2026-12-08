@@ -3,6 +3,7 @@ looks like is checked by eye). Tables: the LaTeX text is checked exactly on smal
 
 import math
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -164,6 +165,54 @@ def test_same_variant_and_seed_twice_is_refused_mixed_triggers_across_variants_a
     oracle = [r for r in shift if r.trigger == "oracle" or r.variant == "R0"]
     assert is_pdf(p.plot_accuracy_around_drift(oracle, fk.PROTO_STREAM, tmp_path / "ok.pdf",
                                                metric="kappa"))
+
+
+def _capture_figure(monkeypatch):
+    """Replace plots._save so the test can look at the figure instead of a PDF."""
+    import matplotlib.pyplot as plt
+    captured = {}
+
+    def fake_save(fig, out, force):
+        captured["ax"] = fig.axes[0]
+        plt.close(fig)
+        return out
+    monkeypatch.setattr(p, "_save", fake_save)
+    return captured
+
+
+def _n_alarm_tick_sets(ax):
+    from matplotlib.collections import LineCollection
+    return sum(isinstance(c, LineCollection) for c in ax.collections)
+
+
+def test_oracle_figure_has_no_alarm_ticks_single_trigger_figure_has_them(tmp_path, monkeypatch):
+    # Final-paper adjustment (8 Dec): in the oracle figure the control's ADWIN alarms do not
+    # change R0, and the oracle fires on the drift line itself, so no ticks are drawn there.
+    fk.make_protocol_results(tmp_path / "res", seeds=(1, 2))
+    runs = m.load_runs(tmp_path / "res" / "runs")
+    shift = [r for r in runs if r.stream == fk.PROTO_STREAM]
+    captured = _capture_figure(monkeypatch)
+    oracle = [r for r in shift if r.trigger == "oracle" or r.variant == "R0"]
+    p.plot_accuracy_around_drift(oracle, fk.PROTO_STREAM, tmp_path / "o.pdf", metric="kappa")
+    assert _n_alarm_tick_sets(captured["ax"]) == 0
+    adwin = [r for r in shift if r.trigger == "adwin"]
+    p.plot_accuracy_around_drift(adwin, fk.PROTO_STREAM, tmp_path / "a.pdf", metric="kappa")
+    assert _n_alarm_tick_sets(captured["ax"]) == 3          # R0, R1, R2 each fired
+
+
+def test_band_is_clipped_to_the_range_of_kappa(data, tmp_path, monkeypatch):
+    # Seeds with kappa 1, 1 and 0.5 everywhere: mean 0.83 + std 0.24 = 1.07 > 1 before clipping.
+    from matplotlib.collections import PolyCollection
+    values = iter([1.0, 1.0, 0.5] * 10)
+    monkeypatch.setattr(m, "windowed_kappa",
+                        lambda y, y_hat, W: np.full(len(y), next(values)))
+    captured = _capture_figure(monkeypatch)
+    three = [r for r in data["runs"] if r.stream == "sea_abrupt" and r.variant == "R1"
+             and r.seed <= 3]
+    p.plot_accuracy_around_drift(three, "sea_abrupt", tmp_path / "k.pdf", metric="kappa")
+    bands = [c for c in captured["ax"].collections if isinstance(c, PolyCollection)]
+    top = max(v[:, 1].max() for b in bands for v in (path.vertices for path in b.get_paths()))
+    assert top == pytest.approx(1.0)
 
 
 def test_columns_table_exact_text():
