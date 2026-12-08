@@ -73,3 +73,6 @@ This feeds the mandatory AI-use statement.
   (kappa-based drop/recovery with "not learned", learning-before vs oracle recovery tables and tests,
   max_rules table), a second fake result set with hand-computed kappa values, and a 50x faster
   `rule_survival`; checked end to end on small real runs of the m6-protocol runner (scratch copy).
+- 2026-12-08 · Results (Pedro, at his request) · Claude Code merged ws-c-analysis into m6-protocol (312 tests pass), ran
+  the final analysis (results/warmup with the max_rules and timing folders; results/global per-run CSVs) and
+  committed it; the tables equal those checked earlier against the independent prelim script.
