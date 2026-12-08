@@ -76,3 +76,6 @@ This feeds the mandatory AI-use statement.
 - 2026-12-08 · Results (Pedro, at his request) · Claude Code merged ws-c-analysis into m6-protocol (312 tests pass), ran
   the final analysis (results/warmup with the max_rules and timing folders; results/global per-run CSVs) and
   committed it; the tables equal those checked earlier against the independent prelim script.
+- 2026-12-08 · WS-C + Docs (Pedro, at his request) · Claude Code made analyze.py finish cleanly (exit 0, per-run CSVs
+  only) on a folder with baseline runs only, like results/runs_global (+ test; outputs unchanged), and wrote the
+  README: installation, exact commands for every final config and the analysis, and where each result is.
