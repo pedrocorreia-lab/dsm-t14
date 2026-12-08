@@ -1,0 +1,59 @@
+\begin{table}[t]
+\centering
+\caption{Learning before the drift (adwin runs): Cohen's $\kappa$ over the 1000 samples before the drift, number of alarms per run and detection delay (mean $\pm$ std over seeds).}
+\label{tab:learn_before}
+\begin{tabular}{llrrr}
+\toprule
+Stream & Variant & $\kappa$ before & Alarms & Delay \\
+\midrule
+agrawal\_abrupt & baseline & 0.000 $\pm$ 0.000 & 0.0 $\pm$ 0.0 & -- \\
+agrawal\_abrupt & R0 & 0.000 $\pm$ 0.000 & 1.1 $\pm$ 0.3 & 340 $\pm$ 98 \\
+agrawal\_abrupt & R1 & 0.000 $\pm$ 0.000 & 1.1 $\pm$ 0.3 & 340 $\pm$ 98 \\
+agrawal\_abrupt & R2 & 0.000 $\pm$ 0.000 & 1.1 $\pm$ 0.3 & 340 $\pm$ 98 \\
+agrawal\_abrupt & R3 & 0.000 $\pm$ 0.000 & 1.1 $\pm$ 0.3 & 340 $\pm$ 98 \\
+agrawal\_abrupt & R4 & 0.000 $\pm$ 0.000 & 1.0 $\pm$ 0.0 & 340 $\pm$ 98 \\
+gaussian\_abrupt & baseline & 0.543 $\pm$ 0.197 & 0.0 $\pm$ 0.0 & -- \\
+gaussian\_abrupt & R0 & 0.543 $\pm$ 0.197 & 11.9 $\pm$ 6.2 & 87 $\pm$ 143 \\
+gaussian\_abrupt & R1 & 0.928 $\pm$ 0.063 & 2.9 $\pm$ 1.3 & 26 $\pm$ 10 \\
+gaussian\_abrupt & R2 & 0.688 $\pm$ 0.116 & 9.1 $\pm$ 2.7 & 333 $\pm$ 286 \\
+gaussian\_abrupt & R3 & 0.545 $\pm$ 0.198 & 11.7 $\pm$ 6.1 & 35 $\pm$ 17 \\
+gaussian\_abrupt & R4 & 0.880 $\pm$ 0.130 & 4.9 $\pm$ 1.9 & 97 $\pm$ 222 \\
+gaussian\_gradual & baseline & 0.305 $\pm$ 0.144 & 0.0 $\pm$ 0.0 & -- \\
+gaussian\_gradual & R0 & 0.305 $\pm$ 0.144 & 10.5 $\pm$ 5.5 & 476 $\pm$ 314 \\
+gaussian\_gradual & R1 & 0.549 $\pm$ 0.168 & 4.6 $\pm$ 1.8 & 492 $\pm$ 187 \\
+gaussian\_gradual & R2 & 0.422 $\pm$ 0.143 & 9.5 $\pm$ 2.6 & 457 $\pm$ 244 \\
+gaussian\_gradual & R3 & 0.308 $\pm$ 0.145 & 10.6 $\pm$ 5.5 & 482 $\pm$ 307 \\
+gaussian\_gradual & R4 & 0.530 $\pm$ 0.174 & 5.3 $\pm$ 1.3 & 418 $\pm$ 223 \\
+gaussian\_recurring & baseline & 0.470 $\pm$ 0.222 & 0.0 $\pm$ 0.0 & -- \\
+gaussian\_recurring & R0 & 0.470 $\pm$ 0.222 & 12.6 $\pm$ 6.4 & 190 $\pm$ 179 \\
+gaussian\_recurring & R1 & 0.914 $\pm$ 0.071 & 4.5 $\pm$ 2.2 & 25 $\pm$ 5 \\
+gaussian\_recurring & R2 & 0.742 $\pm$ 0.100 & 10.9 $\pm$ 1.4 & 264 $\pm$ 282 \\
+gaussian\_recurring & R3 & 0.478 $\pm$ 0.224 & 12.0 $\pm$ 5.9 & 200 $\pm$ 172 \\
+gaussian\_recurring & R4 & 0.848 $\pm$ 0.208 & 5.8 $\pm$ 1.5 & 28 $\pm$ 12 \\
+gaussian\_shift\_abrupt & baseline & 0.909 $\pm$ 0.067 & 0.0 $\pm$ 0.0 & -- \\
+gaussian\_shift\_abrupt & R0 & 0.909 $\pm$ 0.067 & 6.3 $\pm$ 1.9 & 47 $\pm$ 23 \\
+gaussian\_shift\_abrupt & R1 & 0.976 $\pm$ 0.049 & 2.0 $\pm$ 0.0 & 33 $\pm$ 15 \\
+gaussian\_shift\_abrupt & R2 & 0.962 $\pm$ 0.058 & 3.6 $\pm$ 1.1 & 34 $\pm$ 16 \\
+gaussian\_shift\_abrupt & R3 & 0.910 $\pm$ 0.066 & 6.1 $\pm$ 2.0 & 51 $\pm$ 21 \\
+gaussian\_shift\_abrupt & R4 & 0.833 $\pm$ 0.347 & 2.2 $\pm$ 0.4 & 31 $\pm$ 15 \\
+gaussian\_shift\_gradual & baseline & 0.737 $\pm$ 0.065 & 0.0 $\pm$ 0.0 & -- \\
+gaussian\_shift\_gradual & R0 & 0.737 $\pm$ 0.065 & 6.7 $\pm$ 1.6 & 407 $\pm$ 352 \\
+gaussian\_shift\_gradual & R1 & 0.896 $\pm$ 0.059 & 3.2 $\pm$ 0.4 & 439 $\pm$ 244 \\
+gaussian\_shift\_gradual & R2 & 0.830 $\pm$ 0.053 & 4.7 $\pm$ 0.9 & 482 $\pm$ 184 \\
+gaussian\_shift\_gradual & R3 & 0.739 $\pm$ 0.065 & 6.2 $\pm$ 1.9 & 386 $\pm$ 304 \\
+gaussian\_shift\_gradual & R4 & 0.656 $\pm$ 0.268 & 3.3 $\pm$ 0.7 & 415 $\pm$ 214 \\
+gaussian\_shift\_recurring & baseline & 0.443 $\pm$ 0.064 & 0.0 $\pm$ 0.0 & -- \\
+gaussian\_shift\_recurring & R0 & 0.443 $\pm$ 0.064 & 8.9 $\pm$ 2.6 & 94 $\pm$ 39 \\
+gaussian\_shift\_recurring & R1 & 0.983 $\pm$ 0.031 & 3.0 $\pm$ 0.0 & 49 $\pm$ 19 \\
+gaussian\_shift\_recurring & R2 & 0.973 $\pm$ 0.032 & 4.9 $\pm$ 0.9 & 78 $\pm$ 109 \\
+gaussian\_shift\_recurring & R3 & 0.448 $\pm$ 0.056 & 8.6 $\pm$ 2.8 & 95 $\pm$ 44 \\
+gaussian\_shift\_recurring & R4 & 0.809 $\pm$ 0.308 & 3.3 $\pm$ 0.9 & 100 $\pm$ 139 \\
+sea\_abrupt & baseline & 0.000 $\pm$ 0.000 & 0.0 $\pm$ 0.0 & -- \\
+sea\_abrupt & R0 & 0.000 $\pm$ 0.000 & 1.0 $\pm$ 0.0 & 721 $\pm$ 114 \\
+sea\_abrupt & R1 & 0.000 $\pm$ 0.000 & 1.0 $\pm$ 0.0 & 721 $\pm$ 114 \\
+sea\_abrupt & R2 & 0.000 $\pm$ 0.000 & 1.0 $\pm$ 0.0 & 721 $\pm$ 114 \\
+sea\_abrupt & R3 & 0.000 $\pm$ 0.000 & 1.0 $\pm$ 0.0 & 721 $\pm$ 114 \\
+sea\_abrupt & R4 & 0.000 $\pm$ 0.000 & 1.0 $\pm$ 0.0 & 721 $\pm$ 114 \\
+\bottomrule
+\end{tabular}
+\end{table}

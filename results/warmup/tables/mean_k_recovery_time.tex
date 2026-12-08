@@ -1,0 +1,22 @@
+\begin{table}[t]
+\centering
+\caption{Recovery time on windowed $\kappa$ in samples (threshold $0.9L$; mean $\pm$ std over seeds; censored runs enter as lower bounds).}
+\label{tab:mean_k_recovery_time}
+\begin{tabular}{lrrrrrr}
+\toprule
+Stream & baseline & R0 & R1 & R2 & R3 & R4 \\
+\midrule
+agrawal\_abrupt & -- & -- & -- & -- & -- & -- \\
+elec2 & -- & -- & -- & -- & -- & -- \\
+gaussian\_abrupt & 1381 $\pm$ 592 & 1381 $\pm$ 592 & 1784 $\pm$ 2225 & 1540 $\pm$ 1863 & 1238 $\pm$ 585 & \textbf{1085 $\pm$ 1251} \\
+gaussian\_gradual & 618 $\pm$ 229 & 618 $\pm$ 229 & 878 $\pm$ 1179 & \textbf{582 $\pm$ 218} & 624 $\pm$ 227 & 1441 $\pm$ 1889 \\
+gaussian\_recurring & \textbf{809 $\pm$ 383} & \textbf{809 $\pm$ 383} & 855 $\pm$ 584 & 911 $\pm$ 541 & 864 $\pm$ 362 & 1203 $\pm$ 675 \\
+gaussian\_shift\_abrupt & 5000 $\pm$ 0 & 5000 $\pm$ 0 & \textbf{136 $\pm$ 260} & 399 $\pm$ 238 & 5000 $\pm$ 0 & 1430 $\pm$ 1814 \\
+gaussian\_shift\_gradual & 5000 $\pm$ 0 & 5000 $\pm$ 0 & 466 $\pm$ 550 & \textbf{131 $\pm$ 158} & 5000 $\pm$ 0 & 937 $\pm$ 1074 \\
+gaussian\_shift\_recurring & 2180 $\pm$ 796 & 2180 $\pm$ 796 & \textbf{482 $\pm$ 692} & 802 $\pm$ 584 & 2180 $\pm$ 796 & 836 $\pm$ 955 \\
+rbf\_incremental & -- & -- & -- & -- & -- & -- \\
+sea\_abrupt & -- & -- & -- & -- & -- & -- \\
+sea\_none & -- & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
