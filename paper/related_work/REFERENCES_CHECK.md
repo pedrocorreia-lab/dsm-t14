@@ -12,7 +12,7 @@ for Beatriz + Verónica (WS-B literature task).
 **Status column.**
 - **✔ full text:** checked in the paper itself.
 - **✔ abstract:** checked in the official abstract.
-- **☐:** not yet checked against the paper. Someone must open it through NOVA (IEEE, Elsevier, Springer, ACM) and tick it before submission.
+- **☐:** bibliographic data checked (Crossref), but the claim was not checked in the full text or the abstract.
 
 ## A. Bibliographic details
 
@@ -67,7 +67,7 @@ All resolved on 2026-12-09:
 - **Prequential claim:** whether the UnimNeuron paper itself evaluates prequentially.
 - **Low risk:** eClass and Angelov 2008 architectures are cited for their title only.
 
-Every remaining claim is standard textbook knowledge, but the rule stands: open the PDF before ticking.
+**Status at submission (10 Dec 2026):** these items stayed ☐. Their bibliographic data were checked on Crossref, and the claims made about them are standard descriptions of well-known methods, but they were not checked in the full texts.
 
 ## C. Statements that depend on our own results or design
 

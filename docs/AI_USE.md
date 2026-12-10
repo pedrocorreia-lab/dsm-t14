@@ -6,15 +6,15 @@ This feeds the mandatory AI-use statement.
 - 2026-11-12 · Step 0 (Pedro) · Claude Code created the repository structure, copied the three
   upstream baseline files unchanged, wrote `src/contracts.py`, `BaselineAdapter`, `make_model()`
   (baseline only), the requirements files and the baseline equivalence test.
-- 2026-11-12 to 2026-11-16 · WS-A (Person A) · Claude Code explained the baseline's rule creation,
+- 2026-11-12 to 2026-11-16 · WS-A (Pedro) · Claude Code explained the baseline's rule creation,
   cap and merge logic, proposed the plan, and wrote `InstrumentedSafe`, the responses R0–R4,
-  the full `make_model()` and the tests `tests/test_proposed_*.py`. Person A chose the definition of
+  the full `make_model()` and the tests `tests/test_proposed_*.py`. Pedro chose the definition of
   "rule activated", approved the plan and asked for the empty-buffer rule in R3.
-- 2026-11-16 · WS-A (Person A) · Claude Code ran a short check (SEA 0→2, n=4000, forced alarm) and
+- 2026-11-16 · WS-A (Pedro) · Claude Code ran a short check (SEA 0→2, n=4000, forced alarm) and
   reported that the baseline creates a rule on ~90% of samples and predicts the majority class.
   It then diagnosed the cause with read-only scripts (no repository code changed): almost every
   sample updates the class histogram of every rule, so all rules converge to the class prior.
-- 2026-11-25 · WS-A (Person A) · Claude Code reviewed the three pushed branches against the contract,
+- 2026-11-25 · WS-A (Pedro) · Claude Code reviewed the three pushed branches against the contract,
   made `on_drift(t)` fail loudly when t differs from the model's own sample index (+ test), and ran
   a throw-away integration of A+B+C (pytest, smoke config, analyze) without committing it.
 - 2026-11-12 · WS-B (Beatriz) · Claude Code checked the river 0.26.1 signatures, found that
@@ -24,9 +24,9 @@ This feeds the mandatory AI-use statement.
 - 2026-11-25 · WS-B (Beatriz) · Claude Code renamed the R3/R4 config keys to WS-A's names (with a test),
   made the runner refuse to skip a run_id that exists with other settings (smoke vs mve), and ran
   smoke + mve against WS-A's code in a scratch copy (not results) to diagnose the majority-class issue.
-- 2026-11-12 · WS-C (Person C) · Claude Code wrote the fake-run generator with hand-computed
+- 2026-11-12 · WS-C (Ana) · Claude Code wrote the fake-run generator with hand-computed
   expected values, `src/analysis/{metrics,stats,plots,tables}.py`, `experiments/analyze.py` and
-  their tests; metric definitions and edge cases were proposed by Claude Code and approved by C.
+  their tests; metric definitions and edge cases were proposed by Claude Code and approved by Ana.
 - 2026-11-27 · WS-A (Pedro) · Claude Code wrote the review of PR #3 (WS-B) with a check of label change and
   class balance per stream, and, after the reviews of PR #1, stopped merges from counting as rule
   activations (+ test) and documented the meaning of the event columns in `_log`.
@@ -100,3 +100,6 @@ This feeds the mandatory AI-use statement.
   values on Shift-recurring, applied the agreed text corrections (recurring drift read per drift, oracle
   runs identical only before the first drift, R1 robustness limited to ADWIN/oracle, Elec2 no-change
   baseline, Table V header), rebuilt the PDF and added the M5 proposal without student numbers.
+- 2026-12-10 · Repository fixes (Pedro) · Claude Code pointed the README to the sequential runtime
+  results (moved `warmup_timing` back out of the archive), added a clone-with-git note, the MIT notice
+  of the vendored baseline, real names instead of "Person A/C", and the honest reference status.

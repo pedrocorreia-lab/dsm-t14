@@ -51,12 +51,22 @@ Group 14, Data Stream Mining, NOVA IMS (2026):
 | `experiments/configs/` | YAML configs. The final design is `full_v2*.yaml`; `smoke.yaml` is a quick integration check; earlier designs are in `archive/`. |
 | `tests/` | pytest suite (synthetic result sets with hand-computed values in `tests/fixtures/`). |
 | `results/warmup/` | **Final results**: tables (CSV, LaTeX) and figures (PDF) used in the paper. |
+| `results/warmup_timing/` | Runtime and peak memory at `max_rules=5` from sequential runs: the source of the paper's cost figures (Section V-E). |
 | `results/global/` | Reproduction reference (whole-stream scaling, baseline only). |
 | `results/archive/` | Earlier experiments, kept for the record (see section 5). |
 | `paper/` | Final paper (`final/`: PDF, LaTeX source and its three figures, copied from `results/warmup/figures/`; build with `pdflatex final_paper.tex`), Related Work and references (`related_work/`), supplementary material (`supplementary/`), M5 project proposal with the research question and hypotheses as stated before the experiments (`m5_proposal/`; later changes are logged in `docs/DECISIONS.md`), M8 progress report (`m8_report/`). |
 | `docs/` | Decisions log (`DECISIONS.md`) and AI-use log (`AI_USE.md`). |
 
 ## 1. Installation (Windows / PowerShell, Python 3.11)
+
+Clone the repository with git rather than downloading a ZIP: the runner records the git commit
+of the code in every run and stops if there is no `.git` folder, and the tests that check this
+fail without it.
+
+```powershell
+git clone https://github.com/pedrocorreia-lab/dsm-t14.git
+cd dsm-t14
+```
 
 ```powershell
 py -3.11 -m venv .venv
@@ -122,7 +132,8 @@ Main outputs in `results/warmup/`:
 | H2/H3: recovery when the response fires exactly at the drift (oracle) | `recovery_oracle.tex`, `wilcoxon_oracle_vs_control.csv`, `friedman_oracle.csv` | `kappa_oracle_<stream>.pdf` |
 | Learning before the drift and detection (ADWIN) | `learn_before.tex`, `kappa.tex`, `mean_k_drop.tex`, `mean_k_recovery_time.tex`, `mean_kappa_post.tex` | `kappa_<stream>.pdf`, `cd_kappa.pdf` |
 | Statistics over the ADWIN runs | `friedman_within_streams.csv`, `friedman_across_streams.csv`, `wilcoxon_vs_control.csv`, `wilcoxon_k_recovery.tex` | |
-| Runtime and false alarms | `us_per_sample.tex`, `mean_false_alarm_delta.tex`, `alarm_metrics.csv` | |
+| Runtime and memory (sequential runs) | `maxrules.tex` (caps 5–20); `results/warmup_timing/tables/us_per_sample.tex` and `metrics_per_run.csv` (cap 5, incl. `peak_mem_kb`) | |
+| False alarms | `mean_false_alarm_delta.tex`, `alarm_metrics.csv` | |
 | Every number per run / per drift | `metrics_per_run.csv`, `drift_metrics.csv`, `oracle_metrics_per_run.csv`, `maxrules_per_run.csv` | |
 
 ## 4. Supplementary material
@@ -141,7 +152,7 @@ Not used for the paper's numbers, but kept because they document how the design 
 |---|---|
 | `experiments/configs/archive/` | Earlier designs (before 2026-12-01): `mve.yaml`, `mve_all.yaml` (M8 report), `full.yaml` (M6 design, never run). |
 | `results/archive/mve_all/` | Analysis of the M8 progress-report runs (whole-stream scaling); figures rebuilt by `paper/m8_report/make_figures.py`. |
-| `results/archive/warmup_maxrules{10,20,50}/`, `results/archive/warmup_timing/` | Separate analyses of those run folders, superseded by `results/warmup/tables/maxrules.tex` and `us_per_sample.tex`. |
+| `results/archive/warmup_maxrules{10,20,50}/` | Separate analyses of those run folders, superseded by `results/warmup/tables/maxrules.tex`. |
 | `results/archive/prelim_kappa/` | Preliminary kappa summary of the final runs, an independent check of the analysis code (`paper/supplementary/diagnostics/prelim_kappa_summary.py`). |
 
 ## 6. Tests
@@ -153,6 +164,11 @@ Not used for the paper's numbers, but kept because they document how the design 
 The suite checks, among other things, that the vendored baseline gives exactly the same
 predictions as the upstream class, that the prequential loop is strictly test-then-train, and the
 metrics against result sets with hand-computed values (`tests/fixtures/`).
+
+## License
+
+The vendored baseline in `src/baseline/` is third-party code under the MIT License; see
+`THIRD_PARTY_NOTICES.md`.
 
 ## AI use
 
