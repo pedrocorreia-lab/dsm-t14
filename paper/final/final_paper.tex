@@ -1,0 +1,434 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage[top=54pt,bottom=58pt,left=48pt,right=48pt,columnsep=12pt]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{multirow}
+
+\pagestyle{empty}
+\setlength{\parindent}{1em}
+\setlength{\parskip}{0pt}
+\renewcommand{\thetable}{\Roman{table}}
+\captionsetup[table]{name=TABLE,labelsep=newline,font={footnotesize,sc},justification=centering,skip=4pt}
+\captionsetup[figure]{name=Fig.,labelsep=period,font=footnotesize,justification=justified,singlelinecheck=false}
+\titleformat{\section}{\centering\normalfont\scshape}{\Roman{section}.}{0.5em}{}
+\titlespacing*{\section}{0pt}{8pt}{4pt}
+\titleformat{\subsection}{\normalfont\itshape}{\Alph{subsection}.}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{6pt}{3pt}
+\newcommand{\rh}[1]{\textit{#1}\ }
+\setlist[itemize]{leftmargin=1.2em,itemsep=0pt,topsep=2pt,parsep=0pt}
+\newcommand{\one}{\mathbf{1}}
+
+\begin{document}
+
+\twocolumn[{%
+\begin{center}
+{\fontsize{24}{28}\selectfont Protect, Prune, Recalibrate or Reset?\\ Drift-Triggered Structural Responses in a Capped\\ Evolving Neuro-Fuzzy Classifier\par}
+\vspace{14pt}
+{\large Pedro Correia, Beatriz Pereira, Ver\'onica Vitorino, Ana Gil, Jo\~ao Guerra\par}
+\vspace{2pt}
+{\itshape NOVA Information Management School (NOVA IMS)\par}
+{\itshape Universidade NOVA de Lisboa\par}
+Lisbon, Portugal\par
+\end{center}
+\vspace{10pt}
+}]
+
+\noindent\textbf{\textit{Abstract}---Evolving neuro-fuzzy classifiers adapt to data streams by growing and updating a rule base. Many implementations cap its size, and the cap then decides which rules survive a concept drift. We study the UnimNeuron evolving neuro-fuzzy classifier under the five-rule cap of its published experiments. The model has no drift detector; its only reaction to change is forgetting in its rule consequents. We add an ADWIN detector and compare four structural responses to an alarm: protecting new rules from the cap (R1), pruning stale rules (R2), recalibrating the rule-creation criterion (R3) and a partial reset (R4). An oracle trigger and a random trigger separate the effect of the response from that of the detector. We evaluate prequentially on synthetic streams with known abrupt, gradual and recurring drifts (ten seeds) and on Elec2. After a drift, the unchanged model deletes every rule it creates in the same step. When the drift moves the classes to new regions, its Cohen's $\boldsymbol{\kappa}$ falls from 0.91 to 0.01 and does not recover. Fired at the drift, R1 and R4 restore $\boldsymbol{\kappa}$ to 0.98--0.99 without delay and R2 restores it to 0.95, with no measurable runtime cost. R3 has no effect. When the drift only changes the labels of regions the rules already cover, forgetting is enough to recover and only R1 still helps clearly. Under ADWIN, false alarms before the drift mostly help R1 and R2 but make R4 unstable. In this model the rule cap decides whether a drift can be recovered from, and which rules the cap may delete matters more than how the rule-creation criterion is tuned.}
+
+\vspace{4pt}
+\noindent\textbf{\textit{Index Terms}---data streams, concept drift, evolving neuro-fuzzy systems, UnimNeuron, structural adaptation, ADWIN, prequential evaluation}
+
+\section{Introduction}
+
+Data streams must be learned one observation at a time, with bounded memory and time, and the distribution that generates them may change while the model is in use [1], [2]. A classifier that cannot follow such concept drift goes on predicting from a description of the past [3], [4].
+
+Evolving fuzzy and neuro-fuzzy systems learn their rule base online. They create rules when data arrive in new regions, update rule parameters incrementally, and use merging, pruning and forgetting to keep the structure compact and current [5], [6]. Recovery after a drift therefore depends on whether the structure is allowed to change as well as on the parameters of the existing rules. In practice the size of the rule base is often bounded to limit cost and keep the model interpretable. The UnimNeuron classifier [7], our baseline, is evaluated with at most five rules, and when the cap is exceeded its public implementation deletes the rule with the lowest support [8]. A rule created after a drift starts with support 1, so the cap tends to delete exactly the rules that describe the new concept. The model has no drift detector and adapts only through exponential forgetting of each rule's class counts.
+
+Detector-triggered structural changes are well established for tree learners, where an alarm starts or swaps a subtree or a whole tree [9], [10]. Evolving fuzzy systems have been given forgetting driven by drift intensity [11] or a single built-in structural response [12]. We have not found a study that compares alternative structural responses of a capped evolving neuro-fuzzy classifier to the same drift alarm, or one that separates the effect of the response from the quality of the detector.
+
+Our research question is: \emph{when an ADWIN detector signals concept drift, which structural response of the rule base (protecting new rules, pruning stale rules, recalibrating the rule-creation criterion, or partially resetting the structure) gives the best post-drift recovery, at what cost in structural change, false alarms and runtime, and does the answer depend on the drift type?} We stated three hypotheses before running the experiments. H1: in the unchanged baseline, alarms are followed by almost no lasting structural change, because the cap removes new rules. H2: responses that let the structure renew (R1 protect, R3 recalibrate) recover faster after abrupt drift, with little extra structural change. H3: destructive responses (R2 prune, R4 partial reset) help after abrupt drift but hurt after recurring drift and false alarms.
+
+Our contributions are:
+\begin{itemize}
+\item an instrumented extension of the published model that records rule age and use and applies one of four structural responses at each alarm, and that makes exactly the baseline's predictions when no response is applied;
+\item a prequential comparison on synthetic streams with known abrupt, gradual and recurring drifts and on Elec2, with an oracle and a random trigger next to ADWIN to separate the response from the detector, and an analysis of the rule cap (5, 10, 20, 50 rules);
+\item evidence that, in this model, the cap determines whether a drift can be recovered from, that protecting or keeping recent rules restores performance at no runtime cost, and that recalibrating the creation criterion has no effect;
+\item documented observations on the reference implementation and its experimental setup, with scripts that reproduce them (Appendix).
+\end{itemize}
+
+Section~II reviews background and related work, Section~III describes the baseline and our extension, Section~IV the experimental setup and Section~V the results. Section~VI concludes.
+
+\section{Background and Related Work}
+
+\subsection{Data Stream Mining, Drift Detection and Prequential Evaluation}
+
+Concept drift is a change over time in the joint distribution of inputs and labels. Surveys classify it by speed and pattern (abrupt, gradual, incremental, recurring) and review strategies for detecting it and adapting to it [3], [4]. Error-rate detectors monitor the learner's online error. One of them, ADWIN, keeps a window of recent values of a statistic, here the 0/1 prediction error, and adapts its size automatically. When the means of two sub-windows differ by more than a bound derived from Hoeffding-type inequalities, it drops the older part of the window, and it comes with guarantees on its rates of false positives and false negatives [13]. We use ADWIN as the main trigger because it has a single parameter, is widely used, and is the detector in the tree learners discussed below. A detector can fire late, fire falsely or miss a drift, so we also run an oracle trigger (at the true drift points) and a random trigger (the same number of alarms at random times). Comparing the three separates the effect of the structural response from the quality of the detector.
+
+All models are evaluated prequentially (test-then-train): each sample first tests the current model and then trains it [14]. Gama et al.\ discuss the prequential error, how to compute it with sliding windows or fading factors, and how to use it to compare stream learners and detectors [15]. On imbalanced streams accuracy alone can mislead, since a classifier that always predicts the majority class can reach high accuracy without learning anything. Cohen's kappa corrects for chance agreement and gives such a constant classifier $\kappa=0$. Bifet et al.\ show, however, that a classifier predicting the majority class of a sliding window can still obtain a positive $\kappa$, and they propose $\kappa_m$, which compares the classifier with a majority-class classifier [16]. For temporally dependent labels, \v{Z}liobait\.{e} et al.\ show that accuracy and kappa can hide poor performance and propose the Kappa-Temporal statistic [17]. Following these works, we use Cohen's kappa as the main metric and accuracy as a secondary one, and we measure the drop and recovery after each known drift point on kappa computed over a sliding window.
+
+\subsection{Evolving Neuro-Fuzzy Systems and UnimNeuron}
+
+Evolving fuzzy systems (EFS) learn a fuzzy rule base from a data stream in a single pass. Instead of fixing the structure before training, they add rules and update parameters as samples arrive. Lughofer's monograph [5] and the survey by \v{S}krjanc et al.\ [6] give comprehensive overviews of these methods. For classification, eClass evolves fuzzy rule-based classifiers directly from labelled streams [18].
+
+Evolving neuro-fuzzy systems (ENFS) combine this incremental rule evolution with neural network structures. ENFS-Uni0 builds uni-nullneurons from n-uninorms, so each rule can express AND, OR or mixed connections between its antecedents, and evolves its neurons with an extension of autonomous data partitioning (ADPA) [19], [20]. UnimNeuron, the model we extend, selects the logical connective of each rule automatically and is evaluated prequentially [7]. Its public implementation, whose ``Safe'' variant is our baseline, keeps ADPA-style global statistics accumulated since the first sample. It creates a rule when a sample lies far from the existing rule centres, merges the newest rule into a similar older one, and enforces a maximum number of rules by deleting the rule with the lowest support [8]. Section~V shows that the interaction between this cap and the support of newly created rules largely determines how the model reacts to drift.
+
+\subsection{Structural Adaptation of the Rule Base After Drift}
+
+Because EFS grow their structure online, most also have mechanisms to shrink or simplify it. SAFIS adds and removes rules according to each rule's ``influence'' on the system output [21]. eTS+ simplifies its structure online based on rule utility and also selects inputs [22]. PANFIS starts from an empty rule base, adds and removes rules according to their statistical contribution, and merges similar fuzzy sets [23]. Lughofer et al.\ detect and merge redundant (overlapping) rules and fuzzy sets online to keep the rule base compact and interpretable [24]. The merging step of our baseline is of this kind.
+
+The work closest to our question is that of Lughofer and Angelov, who treat drifts and shifts in EFS as two problems, detection and reaction [11]. They detect drift using the concept of rule age and react by gradually forgetting both the antecedent parts and the consequent parameters, with a forgetting factor derived automatically from the intensity of the drift. Their reaction is a continuous re-weighting of the existing structure. ParaFIS instead pairs an evolving fuzzy system with an explicit detector of abrupt drift based on a cluster-separability criterion. When the detector fires, the most activated rule is replaced by sub-rules that an anticipation module has prepared in advance, and smooth drift is handled by forgetting without structural change [12], so the system has one built-in structural response. Our responses are four discrete structural operations: protecting new rules (R1), pruning stale rules (R2), recalibrating the rule-creation criterion (R3) and a partial reset (R4). An external, interchangeable drift detector triggers them, and we compare them with each other.
+
+Outside fuzzy systems, tree-based stream learners commonly make structural changes when a detector fires. The Hoeffding Adaptive Tree places ADWIN detectors at its nodes and replaces a subtree when its alternate performs better [9]. Adaptive Random Forests start a background tree when a warning is signalled and replace the corresponding tree when the drift is confirmed [10]. In these learners, deciding what to change after an alarm is a design choice separate from detecting the drift.
+
+Existing EFS therefore handle drift mainly through forgetting and through structure-management rules that run at every step, and where they use an explicit detector, as ParaFIS does, it drives one built-in response. We are not aware of a study that compares alternative structural responses of an evolving neuro-fuzzy classifier to a drift alarm under the same detector and the same rule budget, uses oracle and random triggers to separate the effect of the response from that of the detector, and analyses the results by drift type.
+
+\section{Baseline and Proposed Approach}
+
+\subsection{Baseline Architecture}
+
+The baseline is the class \texttt{EvolvingNeuroFuzzy\-UnimSafe} of the public UnimNeuron repository [8], used verbatim with the settings of the original experiments (\texttt{max\_rules}$=5$, \texttt{tau\_merge}$=0.62$, other arguments at their defaults). We describe only the parts our study changes or depends on. Rule $i$ has a centre $c_i\in\mathbb{R}^d$, a width $\sigma_i$, a support count $s_i$, feature weights $w_i\in[0,1]^d$ and class counts $n_i\in\mathbb{R}^C$.
+
+\rh{Inference.} For input $x$, each feature contributes $h_{ij}=w_{ij}\exp\!\big(-(x_j-c_{ij})^2/2\sigma_i^2\big)+(1-w_{ij})\,e$, with neutral element $e=0.5$. The UnimNeuron aggregation gives the rule activation $a_i$: the minimum of the $h_{ij}$ if all lie below $e$ (AND), their maximum if all lie above $e$ (OR), and their mean otherwise (compensatory). The prediction is $\hat y=\arg\max_c\sum_i\big(a_i/\sum_k a_k\big)\,p_i(c)$, where $p_i$ is rule $i$'s class histogram $n_i$ normalised.
+
+\rh{Structure.} The model keeps a global mean $\mu$ and the mean squared norm of all inputs seen since the first sample, and derives a global spread $\sigma_g$ from them. A sample $x$ creates a new rule (centre $x$, width $\sigma_g$, support 1) if its Chebyshev distance to $\mu$ lies outside the range of the distances of the existing centres to $\mu$, or if the nearest centre is farther than $\sigma_g$. Otherwise the nearest rule wins: its centre moves towards $x$ and its support grows by one. If a creation pushes the rule count above the cap, the rule with the lowest support is deleted, and the newest rule may then be merged into a similar old one.
+
+\rh{Consequents.} Every rule whose activation is high enough and whose centre lies within $3\sigma_i$ of $x$ forgets its counts, $n_i\leftarrow0.99\,n_i$, and adds its activation to the count of the observed class. This forgetting is the only way the model adapts to change.
+
+\subsection{Research Motivation and Limitation}
+
+Three properties of the baseline limit its reaction to drift. (i)~A new rule enters with support 1 and the cap deletes the rule with the lowest support, so with five rules the new rule is usually the one deleted, in the step it is created. (ii)~Support never decays and the model records no rule age or last use, so a rule that described the old concept keeps a high support and is never replaced. (iii)~The global statistics that drive rule creation accumulate from the first sample, so after a drift they still describe the old distribution. Forgetting can relabel existing rules, but if the new concept lies where no surviving rule can separate it, the structure itself has to change. This study asks whether a reaction triggered by a detector can make it change, and which reaction does so.
+
+\subsection{Proposed Extension}
+
+\rh{Instrumentation.} We subclass the baseline without modifying its code. Each rule gets an identifier, its creation time, the last time it was activated (created, or the winner, i.e.\ nearest rule, of a sample) and a decayed support $\tilde s_i\leftarrow\lambda\tilde s_i+\one[i\text{ activated}]$ with $\lambda=0.99$. Every creation, deletion and merge is logged. With no response applied, the subclass makes the same predictions and has the same number of rules as the baseline at every step, which automated tests check.
+
+\rh{Detection and order of operations.} At step $t$ the model predicts $x_t$, the error $\one[\hat y_t\neq y_t]$ is recorded, the model learns $(x_t,y_t)$, the trigger is updated with the error and, if it fires, the response is applied. Nothing uses $y_t$ before the prediction is recorded.
+
+\rh{Responses.} At an alarm at time $t$, one of the following is applied (parameters were fixed in advance and not tuned; Table~II):
+\begin{itemize}
+\item \emph{R0 (detector only)}: nothing is done and the alarm is logged. R0 is the control.
+\item \emph{R1 (protect)}: for $G$ samples, rules created after the alarm cannot be deleted by the cap, which deletes the least supported unprotected rule instead.
+\item \emph{R2 (prune)}: rules not activated in the last $W$ samples are deleted (at least one rule is kept), and for $G$ samples the cap deletes the least recently activated rule instead of the least supported one.
+\item \emph{R3 (recalibrate)}: the global statistics of the creation criterion are re-estimated from a buffer of the last $B$ inputs.
+\item \emph{R4 (partial reset)}: only the $k$ rules with the highest decayed support $\tilde s_i$ are kept.
+\end{itemize}
+
+\rh{Triggers.} ADWIN on the 0/1 prequential error is the trigger one could deploy. The oracle fires exactly at the known drift points, so every oracle run is identical to R0 until the drift and all variants meet the drift with the same model. The random trigger fires as often as ADWIN did with R0 on the same stream and seed, at random positions.
+
+\section{Experimental Setup}
+
+\subsection{Datasets and Streams}
+
+The drift streams of the original repository contain no change of concept (Appendix, S1), so we built streams in which the concept changes at known points (Table~I). All synthetic streams have $n=10\,000$ samples, and the seed changes the generated data.
+
+\begin{table}[t]
+\caption{Streams (seeds 1--10 for the synthetic ones). $d$: features. Shift: the classes move to new regions; Swap: the classes swap, inputs unchanged. Role: hypothesis the stream mainly serves.}
+\centering\footnotesize
+\begin{tabular}{@{}lrrlll@{}}
+\toprule
+Stream & $n$ & $d$ & Drift at & Type & Role\\
+\midrule
+Shift-abrupt & 10\,000 & 2 & 5000 & abrupt & H2, H3\\
+Shift-gradual & 10\,000 & 2 & 5000 (w.\ 1000) & gradual & H2, H3\\
+Shift-recurring & 10\,000 & 2 & 3333, 6666 & recurring & H3\\
+Swap-abrupt & 10\,000 & 2 & 5000 & abrupt & H2, H3\\
+Swap-gradual & 10\,000 & 2 & 5000 (w.\ 1000) & gradual & H2, H3\\
+Swap-recurring & 10\,000 & 2 & 3333, 6666 & recurring & H3\\
+SEA-abrupt & 10\,000 & 3 & 5000 & abrupt & H1\\
+Agrawal-abrupt & 10\,000 & 9 & 5000 & abrupt & H1\\
+RBF-incr. & 10\,000 & 10 & -- & increm. & H1\\
+SEA-none & 10\,000 & 3 & -- & none & F.\ alarms\\
+Elec2 & 45\,312 & 7 & unknown & real & external\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+SEA and Agrawal [25], [26] are generated with river. An abrupt drift at $n/2$ switches SEA from variant 0 to 2 and Agrawal from classification function 0 to 2. The RBF stream (river's \texttt{RandomRBFDrift}, 50 centroids, all of them moving with \texttt{change\_speed}$=10^{-4}$) has incremental drift and no single drift point. A stationary SEA stream (SEA-none) was meant to measure the cost of false alarms.
+
+We designed the Gaussian streams so that the baseline learns the concept before the drift. Recovery cannot be assessed otherwise, and SEA and Agrawal do not allow it (Section~V-A). Two Gaussian groups in $[0,1]^2$ (standard deviation 0.08) carry one class each. In \emph{Swap} the two group centres are drawn at random in $[0.15,0.85]^2$, at least 0.3 apart; the two classes exchange labels at the drift and $P(x)$ does not change, so the existing rules still cover the data and only their consequents must change. In \emph{Shift}, class 0 is centred at $(0.25,0.25)$ and class 1 at $(0.75,0.75)$, and at the drift they move to $(0.25,0.75)$ and $(0.75,0.25)$. Each new group is equally far from both old groups, so a rule centred on an old group activates equally for both new groups and no combination of the old rules' consequents can separate them: the model can only recover by creating new rules. Shift is built to isolate this mechanism and is not meant as a benchmark; we report it alongside Swap, where the responses help less, and SEA and Agrawal, where they make no difference. In both families the drift is abrupt, gradual (sigmoid transition of width 1000) or recurring (A$\to$B$\to$A, drifts at samples 3333 and 6666).
+
+Elec2 (45\,312 samples), the real stream of the original experiments, has no known drift points. It is a fixed dataset and the model is deterministic, so we run it once. Its first feature, \emph{date}, is a monotone time stamp, and we drop it in the main runs (Appendix, S3).
+
+\subsection{Evaluation Protocol}
+
+Evaluation is prequential (test-then-train), in the order given in Section~III. Features are min--max scaled with a scaler fitted on the first 500 samples only (warm-up), without clipping. The original script scales with the minimum and maximum of the whole stream, which uses future information; we keep that scaling only as a reproduction reference (Appendix, S3 and S6). On the synthetic streams both scalings give the same accuracy and $\kappa$. All metrics are computed from $t=500$ on, after the warm-up. Every variant sees the same samples in the same order.
+
+\subsection{Compared Variants}
+
+We compare the unchanged baseline; R0 (ADWIN, no response), which makes the same predictions as the baseline and is the control in every test; R1--R4 with ADWIN; and R1--R4 with the oracle and random triggers on the four Gaussian streams Shift-abrupt, Shift-gradual, Shift-recurring and Swap-abrupt. The other streams have only the baseline and R0--R4 with ADWIN (SEA-none has no baseline run). The rule cap is 5, as in the original experiments, and a complementary analysis uses caps of 10, 20 and 50.
+
+\subsection{Metrics}
+
+\rh{Predictive.} Cohen's $\kappa$ is the main metric and accuracy the secondary one. $\kappa_W(t)$ is $\kappa$ over the window $[t-W+1,t]$, with $W=500$. For a drift at $d$, the pre-drift level is $L=\kappa_W(d-1)$ and the drop is $L-\min_t\kappa_W(t)$ over $t\in[d,d+2000)$. The recovery time is the number of samples from $d$ until $\kappa_W$ returns to $0.9L$ after its minimum (0 if it never falls below). If $\kappa_W$ does not return before the next drift or the end of the stream, the recovery is censored at that point. $\kappa$ after is $\kappa$ over $[d,d+2000)$ and $\kappa$ before is $\kappa$ over the 1000 samples before $d$. We fixed these definitions before the final runs.
+
+\rh{Structural.} Rules created and deleted after a drift or an alarm, the share of new rules deleted in the step they were created, and the share still alive 100 samples later.
+
+\rh{Detection and cost.} Number of alarms, false alarms, detection delay, runtime per sample and peak memory. The first alarm in $[d,d+1000)$ (cut at the next drift) detects drift $d$, and its delay is the detection delay; every other alarm is false, whether it comes before the drift or after it.
+
+\subsection{Statistical Analysis}
+
+For each stream and metric we compare the five variants R0--R4 over the ten seeds with the Friedman test, followed by Wilcoxon signed-rank tests of R1--R4 against R0 with Holm correction for four comparisons, and report Cliff's $\delta$ as effect size. The seeds are paired: a given seed gives the same stream to every variant. With ten seeds the smallest Holm-adjusted $p$-value the test can reach is 0.0078, when every seed favours the same side.
+
+\subsection{Implementation and Reproducibility}
+
+The code (Python 3.11.5, river 0.26.1) is in the project repository \url{https://github.com/pedrocorreia-lab/dsm-t14}, and \texttt{src/baseline} holds the upstream files verbatim (commit 46332f7). The final design comprises 1103 runs. Seeds 1--10 were used only for the final results; seeds $\geq100$ were used for exploration, which is how the streams were chosen. The response and detector parameters (Table~II) were set before the experiments and not tuned. Each run stores its configuration, per-sample predictions, rule events and summary. \texttt{experiments/analyze.py} produces every table and figure, and the README lists the exact commands. The one test not in its output (on pre-drift $\kappa$, Section~V-C) uses the same Wilcoxon--Holm procedure on the per-run metrics it writes (\texttt{metrics\_per\_run.csv}). Runtimes come only from sequential runs on one machine; the main runs were parallel.
+
+\section{Results and Discussion}
+
+\subsection{H1: The Unchanged Model Does Not Keep New Rules}
+
+In the R0 runs, which predict exactly as the baseline, the cap deleted every rule created within 500 samples after an ADWIN alarm in the step it was created, on every stream with alarms (share 1.00 in every run), and no such rule lived 100 samples. The rule base changes at almost every sample but keeps nothing new. On Shift-abrupt the model creates a rule on 993 of the 1000 samples after the drift and deletes all of them (Table~III). Its $\kappa$ falls from 0.91 before the drift to 0.01 after it and does not recover in any seed (Table~IV, Fig.~1). H1 is supported.
+
+\begin{table}[t]
+\caption{Parameters (fixed a priori, not tuned).}
+\centering\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+Parameter & Value\\
+\midrule
+Baseline & \texttt{max\_rules}$=5$, \texttt{tau\_merge}$=0.62$, others default\\
+Detector & ADWIN, $\delta=0.002$ (\texttt{river} default)\\
+R1 & grace period $G=500$\\
+R2 & window $W=500$, grace period $G=500$\\
+R3 & buffer $B=200$\\
+R4 & $k=2$ rules kept, decay $\lambda=0.99$\\
+Scaling & min--max on the first 500 samples\\
+Metrics & window 500, horizon 2000, recovery at $0.9L$\\
+Seeds & 1--10 (final), $\geq100$ (exploration)\\
+\bottomrule
+\end{tabular}
+\vspace{6pt}
+\caption{Rule cap on Shift-abrupt (ADWIN runs, mean over seeds 1--10). $\kappa$ before/after: 1000 samples before and 2000 after the drift. New: rules created in the 1000 samples after the drift; Del.: share of them deleted in the step they were created; Alive: share alive 100 samples later. $\mu$s: runtime per sample from sequential runs (seeds 1--3 for cap 5).}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Var. & Cap & $\kappa$ bef. & $\kappa$ aft. & New & Del. & Alive & $\mu$s\\
+\midrule
+R0 & 5 & 0.91 & 0.01 & 993 & 1.00 & 0.00 & 297\\
+ & 10 & 0.96 & 0.16 & 863 & 1.00 & 0.00 & 559\\
+ & 20 & 0.99 & 0.37 & 390 & 1.00 & 0.00 & 967\\
+\midrule
+R1 & 5 & 0.98 & 0.97 & 562 & 0.98 & 0.01 & 290\\
+ & 10 & 1.00 & 0.97 & 230 & 0.85 & 0.06 & 528\\
+ & 20 & 1.00 & 0.98 & 52 & 0.55 & 0.37 & 940\\
+\midrule
+R2 & 5 & 0.96 & 0.95 & 310 & 0.69 & 0.03 & 289\\
+ & 10 & 1.00 & 0.98 & 116 & 0.66 & 0.16 & 525\\
+ & 20 & 1.00 & 0.97 & 52 & 0.58 & 0.36 & 945\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig1_kappa_oracle_gaussian_shift_abrupt.pdf}
+\caption{Shift-abrupt, oracle trigger: Cohen's $\kappa$ over a sliding window of 500 samples, aligned on the drift (mean over seeds 1--10, band: $\pm$ one standard deviation, clipped to $\kappa\leq1$). The responses fire at sample 0 and R0 applies none. R0 and R3 coincide.}
+\end{figure}
+
+Raising the cap helps only partly. With 10 and 20 rules, R0 reaches $\kappa$ 0.16 and 0.37 after the drift on Shift-abrupt while still deleting every new rule in its creation step, and the runtime grows from 297 to 559 and 967\,$\mu$s per sample (Table~III). With five rules, R1 and R2 already reach 0.97 and 0.95 at 290\,$\mu$s.
+
+On SEA-abrupt and Agrawal-abrupt the model does not learn the concept before the drift for any cap from 5 to 50 ($\kappa=0.00$ before and after the drift; over the whole stream the accuracy equals the share of the majority class on SEA and is just below it on Agrawal, 0.59 vs 0.60), so there is nothing to recover and no response changes this. Our diagnostics trace this to the interaction of the cap with the consequent update. New rules are deleted at once, and because the radius $3\sigma$ of the consequent update exceeds the diameter of the scaled input space, every surviving rule receives every label and its histogram converges to the class prior. The model does not learn the RBF stream either ($\kappa=0.003$; ADWIN raised no alarm), nor SEA-none, where the model predicts a single class, its error is constant, and ADWIN raised no alarm in any run.
+
+\subsection{H2 and H3: Recovery When the Response Fires at the Drift}
+
+Table~IV reports the oracle runs, in which every response fires exactly at the drift and all variants are identical before it. On the Shift streams the Friedman test separates the five variants for $\kappa$ after the drift, drop and recovery time ($p\leq2.4\times10^{-6}$). On Shift-abrupt, R1 and R4 recover immediately (median recovery 0 samples) with $\kappa$ after of 0.98 and 0.99, against 0.01 for R0 (Holm $p=0.0078$, Cliff's $\delta=1.0$ for both). R2 follows with 0.95 ($p=0.0078$, $\delta=1.0$; one seed censored). The average Friedman ranks for $\kappa$ after are R1 1.5, R4 1.7, R2 2.8, R3 4.45 and R0 4.55. The order is the same after gradual drift (R1 0.95, R4 0.93, R2 0.88, R0 0.05) and after recurring drift (R1 0.98, R2 0.95, R4 0.93, R0 0.45), all with Holm $p=0.0078$. In Fig.~1, R0 and R3 coincide and collapse within one window length after the drift, while R1 and R4 never drop.
+
+When only $P(y\mid x)$ changes (Swap-abrupt), the results differ (Fig.~2). R0 recovers on its own through the forgetting of the consequents, in 1381 samples on average with no censored seed. R1 still improves $\kappa$ after the drift (0.82 vs 0.45, Holm $p=0.0078$, $\delta=0.76$), R2 less so (0.69, $p=0.041$, $\delta=0.66$), and R4 does not differ from R0 (0.52, $p=1.0$; Friedman $p=3.6\times10^{-4}$). Keeping the two rules with the highest recent support helps when the new concept needs new rules. When the old rules still cover the data, deleting the other rules only removes information that forgetting would have relabelled.
+
+H2 is therefore supported for R1 but not for R3. H3's prediction that R2 and R4 would hurt after recurring drift is not supported: on Shift-recurring both recover the returning concept almost as well as R1.
+
+\begin{table*}[t]
+\caption{Recovery when the response fires exactly at the drift (oracle trigger; mean over seeds 1--10). R0 applies no response. $\kappa$ after: Cohen's $\kappa$ over the 2000 samples after the drift. $\kappa$ drop and recovery time (samples until windowed $\kappa$ returns to $0.9\times$ its pre-drift level) use a 500-sample window; $^{cN}$: recovery censored in $N$ of 10 seeds (counted at the censoring value). $^{*}$: Wilcoxon signed-rank test against R0, Holm-adjusted $p<0.05$. Best value per row in bold. $\kappa$ over the 1000 samples before the drift (R0, equal for all variants on the non-recurring streams): Shift-abrupt 0.91, Shift-gradual 0.74, Shift-recurring 0.44, Swap-abrupt 0.54.}
+\centering\footnotesize
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Stream & Metric & R0 & R1 & R2 & R3 & R4\\
+\midrule
+Shift-abrupt & $\kappa$ after & 0.01 & 0.98$^{*}$ & 0.95$^{*}$ & 0.01 & \textbf{0.99}$^{*}$\\
+ & $\kappa$ drop & 0.96 & \textbf{0.02}$^{*}$ & 0.08$^{*}$ & 0.96 & \textbf{0.02}$^{*}$\\
+ & Recovery & 5000$^{c10}$ & \textbf{0}$^{*}$ & 892$^{c1*}$ & 5000$^{c10}$ & \textbf{0}$^{*}$\\
+\midrule
+Shift-gradual & $\kappa$ after & 0.05 & \textbf{0.95}$^{*}$ & 0.88$^{*}$ & 0.05 & 0.93$^{*}$\\
+ & $\kappa$ drop & 0.66 & \textbf{0.03}$^{*}$ & 0.06$^{*}$ & 0.66 & 0.08$^{*}$\\
+ & Recovery & 5000$^{c10}$ & \textbf{7}$^{*}$ & 161$^{*}$ & 5000$^{c10}$ & 143$^{*}$\\
+\midrule
+Shift-recurring & $\kappa$ after & 0.45 & \textbf{0.98}$^{*}$ & 0.95$^{*}$ & 0.45 & 0.93$^{*}$\\
+ & $\kappa$ drop & 0.58 & \textbf{0.03}$^{*}$ & 0.07$^{*}$ & 0.55 & 0.08$^{*}$\\
+ & Recovery & 2180$^{c10}$ & \textbf{217}$^{*}$ & 436$^{c2*}$ & 2014$^{c10}$ & 281$^{c1*}$\\
+\midrule
+Swap-abrupt & $\kappa$ after & 0.45 & \textbf{0.82}$^{*}$ & 0.69$^{*}$ & 0.45 & 0.52\\
+ & $\kappa$ drop & 0.42 & \textbf{0.05}$^{*}$ & 0.17$^{*}$ & 0.42 & 0.30\\
+ & Recovery & 1381 & \textbf{227}$^{*}$ & 1613$^{c1}$ & 1385 & 2292$^{c4}$\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig2_kappa_oracle_gaussian_abrupt.pdf}
+\caption{Swap-abrupt (classes swap, inputs unchanged), oracle trigger: windowed $\kappa$ as in Fig.~1. R0 recovers through forgetting, and only R1 clearly improves on it.}
+\end{figure}
+
+\subsection{Effect of the Trigger and of False Alarms}
+
+With ADWIN the responses also fire before the drift. ADWIN raised 6.3--11.9 alarms per R0 run on the four Gaussian streams of Table~V. Of these, 3.8--6.2 came before the (first) drift, and 5.5--11.1 were false alarms, i.e.\ not the alarm that detected a drift (Table~V). Responding to these alarms rarely hurt. It raised $\kappa$ over the 1000 samples before the drift from 0.54 (R0) to 0.93 (R1) on Swap-abrupt and from 0.44 to 0.98 on Shift-recurring ($p=0.0078$ for both in an additional Wilcoxon--Holm test on the ADWIN runs that was not part of the pre-registered set). The five-rule model is unstable before the drift as well, and protecting or pruning rules at an alarm stabilises it. For this reason we compare recovery on the oracle runs, where all variants meet the drift with the same model.
+
+\begin{table}[t]
+\caption{Effect of the trigger (mean over seeds 1--10). With ADWIN: $\kappa$ over the 1000 samples before the drift and number of alarms per run (most of them false: all but the one that detects the drift). $\kappa$ after: 2000 samples after the drift, with ADWIN, the oracle (fires at the drift) and a random trigger (as many firings as ADWIN, at random times). R0 never reacts.}
+\centering\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+ & & \multicolumn{2}{c}{ADWIN, before} & \multicolumn{3}{c}{$\kappa$ after the drift}\\
+\cmidrule(lr){3-4}\cmidrule(l){5-7}
+Stream & Var. & $\kappa$ & Alarms & ADWIN & Oracle & Random\\
+\midrule
+Shift-abrupt & R0 & 0.91 & 6.3 & 0.01 & -- & --\\
+ & R1 & 0.98 & 2.0 & 0.97 & 0.98 & 0.64\\
+ & R2 & 0.96 & 3.6 & 0.95 & 0.95 & 0.65\\
+ & R3 & 0.91 & 6.1 & 0.01 & 0.01 & 0.01\\
+ & R4 & 0.83 & 2.2 & 0.68 & 0.99 & 0.61\\
+\midrule
+Shift-gradual & R0 & 0.74 & 6.7 & 0.05 & -- & --\\
+ & R1 & 0.90 & 3.2 & 0.92 & 0.95 & 0.68\\
+ & R2 & 0.83 & 4.7 & 0.89 & 0.88 & 0.71\\
+ & R3 & 0.74 & 6.2 & 0.05 & 0.05 & 0.05\\
+ & R4 & 0.66 & 3.3 & 0.68 & 0.93 & 0.63\\
+\midrule
+Shift-recurring & R0 & 0.44 & 8.9 & 0.45 & -- & --\\
+ & R1 & 0.98 & 3.0 & 0.96 & 0.98 & 0.56\\
+ & R2 & 0.97 & 4.9 & 0.93 & 0.95 & 0.75\\
+ & R3 & 0.45 & 8.6 & 0.45 & 0.45 & 0.45\\
+ & R4 & 0.81 & 3.3 & 0.75 & 0.93 & 0.56\\
+\midrule
+Swap-abrupt & R0 & 0.54 & 11.9 & 0.45 & -- & --\\
+ & R1 & 0.93 & 2.9 & 0.81 & 0.82 & 0.74\\
+ & R2 & 0.69 & 9.1 & 0.66 & 0.69 & 0.67\\
+ & R3 & 0.54 & 11.7 & 0.45 & 0.45 & 0.45\\
+ & R4 & 0.88 & 4.9 & 0.80 & 0.52 & 0.69\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+R4 is the exception. Its partial reset made the model worse before the drift in 2 of 10 seeds on Shift-abrupt ($\kappa$ as low as 0.13) and in 5 of 10 on Shift-gradual, 4 of them by more than 0.1 (mean 0.66 vs 0.74 for R0; not significant). With ADWIN its $\kappa$ after the drift on Shift-abrupt is 0.68, against 0.99 with the oracle. This is the part of H3 our results support: a destructive response pays for alarms raised at the wrong time. On Shift-recurring with ADWIN (Fig.~3), the mean $\kappa$ of R1 and R2 never falls below 0.91 and 0.88 around the first drift, while R4 varies widely between seeds.
+
+With the random trigger (as many firings as ADWIN, at random times), R1, R2 and R4 still beat R0 after the drift in 7--10 of 10 seeds per stream. On the Shift streams, though, they stay below their oracle version in 7--10 of 10 seeds (for example R1 on Shift-abrupt: 0.64 vs 0.98). Timing matters, but in this model even a misplaced response is better than none.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig3_kappa_gaussian_shift_recurring.pdf}
+\caption{Shift-recurring, ADWIN trigger: windowed $\kappa$ aligned on the first drift (sample 3333; mean over seeds 1--10, band: $\pm$ one standard deviation). The baseline coincides with R0. Ticks at the bottom mark the ADWIN alarms of each variant (all seeds).}
+\end{figure}
+
+\subsection{R3 Has No Effect}
+
+R3 behaves like R0 on every stream and with every trigger. Under the oracle its $\kappa$ after the drift differs from R0 by less than 0.003 (median over seeds; Holm $p\geq0.10$ on the Shift streams, $p=1.0$ on Swap-abrupt), it is censored in all 10 seeds on Shift-abrupt, and every rule it creates after an alarm is deleted in the creation step. With ADWIN, some differences below 0.01 in $\kappa$ reach Holm $p<0.05$ (for example whole-stream $\kappa$ on Swap-recurring, $p=0.012$, $\delta=0.12$); ten paired seeds can detect them, but they are negligible in size. R3 does reduce structural churn in the 500 samples after an alarm, by a median of 30--68 rules on the six Gaussian streams (Holm $p=0.0078$), with no effect on prediction. R3 changes whether a rule is created, but this model creates a rule on almost every sample anyway, and the cap still deletes it at once.
+
+\subsection{Cost and the Real Stream}
+
+The responses add no measurable runtime. In sequential runs at cap 5 the baseline takes 292\,$\mu$s per sample on Shift-abrupt and R0--R4 take 289--302\,$\mu$s, and on SEA-abrupt they take 309--329\,$\mu$s, with a run-to-run standard deviation of up to 27\,$\mu$s. Peak memory grows from about 0.3\,MB for the baseline to 2.9--4.4\,MB for the instrumented model. We attribute this to the rule-event log kept for the analysis rather than to the responses (R2, which creates the fewest rules, uses the least).
+
+On Elec2 (one run), ADWIN raised 29--46 alarms per variant. R2 raised $\kappa$ from 0.134 (R0 and baseline) to 0.303, R1 and R4 raised it to 0.16, and R3 left it at 0.134. With a single run and unknown drift points, this result is only indicative and was not tested statistically.
+
+\subsection{Discussion}
+
+\rh{Mechanism.} With five rules and a creation criterion that fires on almost every sample, the cap decides what the model keeps, and it keeps the rules with the largest accumulated support, which describe the old concept. R1 and R2 change only which rule the cap deletes, and only for a short time; R4 removes the old structure and with it its support. All three let rules of the new concept survive. R3 acts before the cap is applied, so it cannot. Raising the cap is a weaker and costlier remedy, because new rules keep losing the competition for support until enough old ones have been deleted.
+
+\rh{Drift type.} When the drift changes only the labels of regions that existing rules cover, forgetting of the consequents (the kind of reaction proposed by Lughofer and Angelov [11]) is enough to recover, and structural responses add less. When the new concept occupies new regions, forgetting cannot help and recovery depends entirely on whether the structure may change. The answer to our research question does depend on the drift type, but mainly on whether the drift relabels existing regions or needs new ones, and much less on whether it is abrupt, gradual or recurring.
+
+\rh{Trade-offs.} R1 is the most robust response. It is best or tied for best on almost every stream and trigger, has the fewest ADWIN alarms (2.0--4.6 per run on the six Gaussian streams) and never deletes rules itself. Like the background tree of Adaptive Random Forests [10], it gives new structure time before it has to compete with the old. R4 recovers as fast as R1 when it fires at the right time but is the most exposed to false alarms. R2 is slightly slower but stable, and it is the best on Elec2.
+
+\rh{Limitations.} The streams on which the responses matter are simple and two-dimensional, and we designed them so that the baseline learns the concept before the drift. With five rules the baseline does not learn SEA, Agrawal or Gaussian groups in five dimensions, so our evidence on recovery rests on these scenarios. We did not tune the response parameters or the detector threshold, and we used a single detector. Elec2 was run once. Ten seeds limit the resolution of the tests. Because of the pre-drift alarms, the ADWIN comparison also depends on how each response reacts to false alarms, which is why we base recovery on the oracle runs. Finally, we studied one model and one implementation, and the cap may dominate less in models whose rules specialise.
+
+\section{Conclusions and Future Work}
+
+We asked which structural response of a capped evolving neuro-fuzzy classifier gives the best recovery after a drift alarm. In the UnimNeuron classifier with five rules, the unchanged model deletes every rule it creates after a drift, so it does not recover at all when the new concept needs new rules. Protecting new rules from the cap (R1) and keeping only the rules with the highest recent support (R4) restore $\kappa$ to 0.98--0.99 immediately when they fire at the drift, and pruning stale rules (R2) restores it to 0.95, with no runtime cost. Recalibrating the rule-creation criterion (R3) has no effect. When the drift only relabels existing regions, forgetting already recovers and only R1 still helps clearly. With a real detector, false alarms mostly help R1 and R2 but make R4 unstable, so R1 is the most robust choice. The main limitation is that this evidence comes from designed two-dimensional streams, chosen so that the baseline can learn before the drift. Future work should tune the response parameters on separate streams, compare detectors, and test the responses on models and settings in which rules specialise, where the cap may matter less and the choice of response more.
+
+\section*{Acknowledgment}
+
+The group used Claude Code (Anthropic) to help write and test code, check references and draft text. Every session is logged in \texttt{docs/AI\_USE.md} of the repository. All experimental results were produced by the code in the repository, every reference was checked against its DOI record, and the authors are responsible for the content.
+
+\renewcommand{\refname}{\normalfont\scshape References}
+\begin{thebibliography}{99}
+\footnotesize
+\setlength{\itemsep}{0pt}
+\bibitem{b1} B. Babcock, S. Babu, M. Datar, R. Motwani, and J. Widom, ``Models and issues in data stream systems,'' in \emph{Proceedings of the Twenty-First ACM SIGMOD-SIGACT-SIGART Symposium on Principles of Database Systems}, 2002, pp. 1--16.
+\bibitem{b2} J. Gama, ``A survey on learning from data streams: Current and future trends,'' \emph{Progress in Artificial Intelligence}, vol. 1, no. 1, pp. 45--55, 2012.
+\bibitem{b3} J. Gama, I. \v{Z}liobait\.{e}, A. Bifet, M. Pechenizkiy, and A. Bouchachia, ``A survey on concept drift adaptation,'' \emph{ACM Computing Surveys}, vol. 46, no. 4, pp. 44:1--44:37, 2014.
+\bibitem{b4} J. Lu, A. Liu, F. Dong, F. Gu, J. Gama, and G. Zhang, ``Learning under concept drift: A review,'' \emph{IEEE Transactions on Knowledge and Data Engineering}, vol. 31, no. 12, pp. 2346--2363, 2019.
+\bibitem{b5} E. Lughofer, \emph{Evolving Fuzzy Systems -- Methodologies, Advanced Concepts and Applications}, ser. Studies in Fuzziness and Soft Computing. Berlin, Heidelberg: Springer, 2011, vol. 266.
+\bibitem{b6} I. \v{S}krjanc, J. A. Iglesias, A. Sanchis, D. Leite, E. Lughofer, and F. Gomide, ``Evolving fuzzy and neuro-fuzzy approaches in clustering, regression, identification, and classification: A survey,'' \emph{Information Sciences}, vol. 490, pp. 344--368, 2019.
+\bibitem{b7} P. V. de Campos Souza, ``UnimNeuron: Automatic connective selection for interpretable neuro-fuzzy rules,'' in \emph{2026 IEEE International Conference on Fuzzy Systems (FUZZ-IEEE)}, Maastricht, Netherlands, 2026, pp. 1--8.
+\bibitem{b8} ------, ``UnimNeuron-EvolvingNF: source code (file ENF\_UnimNeuron\_Safe.py),'' \url{https://github.com/pdecampossouza/UnimNeuron-EvolvingNF}, 2026, commit 46332f735edb0c327c000b9f531baef623a52271.
+\bibitem{b9} A. Bifet and R. Gavald\`a, ``Adaptive learning from evolving data streams,'' in \emph{Advances in Intelligent Data Analysis VIII (IDA 2009)}, ser. Lecture Notes in Computer Science, vol. 5772. Springer, 2009, pp. 249--260.
+\bibitem{b10} H. M. Gomes, A. Bifet, J. Read, J. P. Barddal, F. Enembreck, B. Pfahringer, G. Holmes, and T. Abdessalem, ``Adaptive random forests for evolving data stream classification,'' \emph{Machine Learning}, vol. 106, no. 9--10, pp. 1469--1495, 2017.
+\bibitem{b11} E. Lughofer and P. Angelov, ``Handling drifts and shifts in on-line data streams with evolving fuzzy systems,'' \emph{Applied Soft Computing}, vol. 11, no. 2, pp. 2057--2068, 2011.
+\bibitem{b12} C. Leroy, E. Anquetil, and N. Girard, ``ParaFIS: A new online fuzzy inference system based on parallel drift anticipation,'' in \emph{2019 IEEE International Conference on Fuzzy Systems (FUZZ-IEEE)}, New Orleans, LA, USA, 2019, pp. 1--6.
+\bibitem{b14} A. Bifet and R. Gavald\`a, ``Learning from time-changing data with adaptive windowing,'' in \emph{Proceedings of the 2007 SIAM International Conference on Data Mining}, 2007, pp. 443--448.
+\bibitem{b15} A. P. Dawid, ``Present position and potential developments: Some personal views: Statistical theory: The prequential approach,'' \emph{Journal of the Royal Statistical Society. Series A (General)}, vol. 147, no. 2, pp. 278--292, 1984.
+\bibitem{b16} J. Gama, R. Sebasti\~ao, and P. P. Rodrigues, ``On evaluating stream learning algorithms,'' \emph{Machine Learning}, vol. 90, no. 3, pp. 317--346, 2013.
+\bibitem{b17} A. Bifet, G. de Francisci Morales, J. Read, G. Holmes, and B. Pfahringer, ``Efficient online evaluation of big data stream classifiers,'' in \emph{Proceedings of the 21th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining}, 2015, pp. 59--68.
+\bibitem{b18} I. \v{Z}liobait\.{e}, A. Bifet, J. Read, B. Pfahringer, and G. Holmes, ``Evaluation methods and decision theory for classification of streaming data with temporal dependence,'' \emph{Machine Learning}, vol. 98, no. 3, pp. 455--482, 2015.
+\bibitem{b22} P. P. Angelov and X. Zhou, ``Evolving fuzzy-rule-based classifiers from data streams,'' \emph{IEEE Transactions on Fuzzy Systems}, vol. 16, no. 6, pp. 1462--1475, 2008.
+\bibitem{b24} P. V. de Campos Souza and E. Lughofer, ``An evolving neuro-fuzzy system based on uni-nullneurons with advanced interpretability capabilities,'' \emph{Neurocomputing}, vol. 451, pp. 231--251, 2021.
+\bibitem{b25} X. Gu, P. P. Angelov, and J. C. Pr\'incipe, ``A method for autonomous data partitioning,'' \emph{Information Sciences}, vol. 460--461, pp. 65--82, 2018.
+\bibitem{b26} H.-J. Rong, N. Sundararajan, G.-B. Huang, and P. Saratchandran, ``Sequential adaptive fuzzy inference system (SAFIS) for nonlinear system identification and prediction,'' \emph{Fuzzy Sets and Systems}, vol. 157, no. 9, pp. 1260--1275, 2006.
+\bibitem{b27} P. Angelov, ``Fuzzily connected multimodel systems evolving autonomously from data streams,'' \emph{IEEE Transactions on Systems, Man, and Cybernetics, Part B (Cybernetics)}, vol. 41, no. 4, pp. 898--910, 2011.
+\bibitem{b28} M. Pratama, S. G. Anavatti, P. P. Angelov, and E. Lughofer, ``PANFIS: A novel incremental learning machine,'' \emph{IEEE Transactions on Neural Networks and Learning Systems}, vol. 25, no. 1, pp. 55--68, 2014.
+\bibitem{b29} E. Lughofer, J.-L. Bouchot, and A. Shaker, ``On-line elimination of local redundancies in evolving fuzzy systems,'' \emph{Evolving Systems}, vol. 2, no. 3, pp. 165--187, 2011.
+\bibitem{b30} W. N. Street and Y. Kim, ``A streaming ensemble algorithm (SEA) for large-scale classification,'' in \emph{Proceedings of the Seventh ACM SIGKDD International Conference on Knowledge Discovery and Data Mining}, 2001, pp. 377--382.
+\bibitem{b31} R. Agrawal, T. Imielinski, and A. Swami, ``Database mining: A performance perspective,'' \emph{IEEE Transactions on Knowledge and Data Engineering}, vol. 5, no. 6, pp. 914--925, 1993.
+\end{thebibliography}
+
+\section*{Appendix\\[2pt] Supplementary Material: Notes on the Reference Implementation}
+
+We build on the evolving neuro-fuzzy classifier \texttt{Evolving\-NeuroFuzzyUnimSafe} and on the experiment script \texttt{exp\_sota\_comparison.py} of the public repository \url{https://github.com/pdecampossouza/UnimNeuron-EvolvingNF}, commit 46332f7 (8 November 2026; full hash in \texttt{src/baseline/UPSTREAM.md}), with river 0.26.1. The model files are used verbatim. We made the observations below while adapting the setup to a study of concept drift. \texttt{paper/supplementary/check\_upstream.py} reproduces each one (section letter in brackets), and its output is stored next to it. They concern the use of the code in a drift study and do not affect the conclusions of the original work, which did not target structural responses to drift.
+
+\subsection*{S1. Drift streams with an unchanged concept [A, B]}
+
+\rh{Observation.} \texttt{ConceptDrift\_Agrawal} combines \texttt{Agrawal(seed=1)} and \texttt{Agrawal(seed=2)}, and both use \texttt{classification\_function=0}. The seed only changes which inputs are sampled, so $P(y\mid x)$ is the same on both sides of the drift point: over 20\,000 samples, every label equals classification function 0 applied to the input. \texttt{RandomRBFDrift()} is built with the default \texttt{change\_speed}$=0$, and no centroid moves over 5\,000 samples. \rh{Impact.} The sampling seed changes in these streams, but the concept does not. \rh{What we did.} Our streams set the change explicitly: Agrawal function $0\to2$ (53\% of the labels of the same inputs change), SEA variant $0\to2$, \texttt{change\_speed}$=10^{-4}$ for the RBF stream (centroids move up to 0.30 in 5\,000 samples), and new Gaussian streams (main text).
+
+\subsection*{S2. A module that is not distributed with the repository [C]}
+
+\rh{Observation.} \texttt{exp\_sota\_comparison.py} imports \texttt{enfs\_uni0\_evolving} at top level (line 111). No such file is in the repository, and the import fails with \texttt{ModuleNotFoundError}. \rh{What we did.} We did not run the script. We reuse its dataset definitions and model settings and reimplement its prequential loop (S6).
+
+\subsection*{S3. Whole-stream min--max scaling [D]}
+
+\rh{Observation.} Features are scaled with the minimum and maximum of the whole stream before the prequential loop, so the scaling of sample $t$ uses samples after $t$. \rh{Impact.} The effect is small for stationary synthetic inputs. On Elec2, however, the first feature, \emph{date}, is a monotone time stamp and stays in $[0,1]$ only because the scaler has seen the end of the stream; with a scaler fitted on the first 500 samples it reaches about 70 within 10\,000 samples and about 2\,260 over the full file. \rh{What we did.} The main results use a scaler fitted on the first 500 samples only (values outside $[0,1]$ are not clipped) and drop \emph{date} from Elec2. We keep whole-stream scaling, with \emph{date}, as a reproduction reference. On the synthetic streams the two scalings give the same accuracy and $\kappa$ (\texttt{diagnostics/scaling\_check.csv}).
+
+\subsection*{S4. Abrupt drift with river's ConceptDriftStream [E]}
+
+\rh{Observation.} With \texttt{width=1} (abrupt drift), \texttt{ConceptDriftStream} raises \texttt{OverflowError} on the first sample because the sigmoid exponent is not clipped. \rh{What we did.} Our streams relabel a single input sequence with the old or new concept and use a clipped sigmoid for gradual drift.
+
+\subsection*{S5. Settings of the reference configuration [F, G]}
+
+\rh{Observation.} The script passes \texttt{safe\_threshold}, \texttt{min\_firing\_for\_update} and \texttt{drift\_sensitivity}. These are not parameters of the class (they are absorbed by \texttt{**kwargs}), and predictions are identical without them. Rule merging requires more than \texttt{min\_rules\_for\_merge}$=5$ rules and runs right after the limit \texttt{max\_rules}$=5$ has been enforced, so with this setting no merge can occur (0 merges in 9\,556 rule creations; 7 with \texttt{max\_rules}$=10$). \rh{What we did.} We use \texttt{max\_rules=5}, \texttt{tau\_merge=0.62} and the class defaults for everything else, and we study the rule limit separately (main text).
+
+\begin{table}[h]
+\caption{Safe model, \texttt{max\_rules=5}: reported vs.\ reproduced final prequential accuracy (Rep./Repr.\ acc.), with $\kappa$ and majority-class share (Maj.) added.}
+\centering\footnotesize
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Stream & $n$ & Rep.\ acc. & Repr.\ acc. & $\kappa$ & Maj.\\
+\midrule
+Elec2 & 10\,000 & 0.591 & 0.591 & 0.135 & 0.567\\
+Agrawal & 20\,000 & 0.673 & 0.673 & 0.000 & 0.673\\
+CD-Agrawal & 20\,000 & 0.672 & 0.672 & 0.000 & 0.672\\
+Sine & 40\,000 & 0.560 & 0.567 & 0.089 & 0.538\\
+Bananas & 5\,000 & 0.541 & 0.540 & 0.007 & 0.551\\
+Phishing & 1\,250 & 0.549 & 0.549 & 0.002 & 0.562\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{S6. Reproduction of the reported accuracies [H]}
+
+We reimplemented the script's pipeline (labels numbered in order of appearance, whole-stream scaling, prediction 0 at $t=0$) with the verbatim model. It reproduces the reported final accuracy of the Safe model on four of six streams to three decimals and comes within 0.007 on the other two (Table~VI). We add Cohen's $\kappa$ and the share of the majority class, which the original tables do not report. With \texttt{max\_rules=5}, accuracy on these streams is close to the majority-class share and $\kappa$ is close to 0 except on Elec2 (0.14) and Sine (0.09), so in this configuration the classifier mostly predicts the majority class. Our diagnostics trace this to two interacting mechanisms of the configuration, analysed in the main text. A new rule enters with support 1 and is the one the limit removes (in 99.9\% of creations on our SEA stream), and every rule's consequent is updated with every label because the update radius $3\sigma$ exceeds the diameter of $[0,1]^d$, so all rules converge to the class prior.
+
+\end{document}
