@@ -1,4 +1,4 @@
-"""The fake result set must follow the results contract (CLAUDE.md section 4) exactly,
+"""The fake result set must follow the results contract (src/contracts.py) exactly,
 otherwise the metric tests built on it prove nothing about real runs."""
 
 import json

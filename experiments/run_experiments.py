@@ -1,6 +1,6 @@
 """Run the experiments described by a YAML config (WS-B).
 
-    .\\.venv\\Scripts\\python.exe -m experiments.run_experiments --config experiments/configs/mve.yaml
+    .\\.venv\\Scripts\\python.exe -m experiments.run_experiments --config experiments/configs/smoke.yaml
 
 Options: --dry-run (list the runs, run nothing), --jobs N (parallel processes),
 --variants a,b (only these variants), --force (rewrite existing runs), --out DIR.

@@ -79,7 +79,7 @@ class OracleTrigger:
         self.fire_at = {int(d) + int(delay) for d in drift_points}
         # n = stream length, when known (the runner always gives it). A firing step at or
         # after n would never be reached, so the oracle would silently fire less often than
-        # there are drifts. Fail loudly instead (CLAUDE.md rule 8).
+        # there are drifts. Fail loudly instead.
         if n is not None:
             late = sorted(s for s in self.fire_at if s >= n)
             if late:

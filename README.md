@@ -21,24 +21,26 @@ Triggers: `adwin` (main), `oracle` (fires exactly at the known drift points), `r
 number of firings as ADWIN on that stream and seed, at random positions), `none` (baseline).
 
 Protocol, design and metric definitions: `docs/DECISIONS.md` (frozen on 2026-12-01, before the
-final runs). Project rules and the interfaces between the code modules: `CLAUDE.md`.
+final runs). Interfaces between the code modules: `src/contracts.py`.
 
 ## Repository layout
 
 | Path | Content |
 |---|---|
-| `src/baseline/` | Verbatim copy of the upstream model (commit in `src/baseline/UPSTREAM.md`). Never edited. |
+| `src/baseline/` | Verbatim copy of the upstream model (commit in `src/baseline/UPSTREAM.md`). Never edited: every change is a subclass in `src/proposed/`. |
 | `src/proposed/` | Instrumented subclass, responses R0–R4, `make_model` factory. |
 | `src/utils/` | Streams, triggers, prequential (test-then-train) runner. |
 | `src/analysis/` | Metrics (kappa-based drop and recovery, churn, rule survival), statistics, tables, figures. |
 | `src/contracts.py` | Interfaces shared by the modules (model, trigger, stream, event columns). |
 | `experiments/run_experiments.py` | Runs a YAML config: one folder per run. |
 | `experiments/analyze.py` | Turns a folder of runs into tables (CSV, LaTeX) and figures (PDF). |
-| `experiments/configs/` | YAML configs. The final design is `full_v2*.yaml`. |
+| `experiments/configs/` | YAML configs. The final design is `full_v2*.yaml`; `smoke.yaml` is a quick integration check; earlier designs are in `archive/`. |
 | `tests/` | pytest suite (synthetic result sets with hand-computed values in `tests/fixtures/`). |
-| `results/` | Analysis outputs (committed) and run folders (not committed, see below). |
-| `paper/` | Related Work (`related_work/`), supplementary material (`supplementary/`), M8 report. |
-| `docs/` | Decisions, tasks, setup guide, AI-use log. |
+| `results/warmup/` | **Final results**: tables (CSV, LaTeX) and figures (PDF) used in the paper. |
+| `results/global/` | Reproduction reference (whole-stream scaling, baseline only). |
+| `results/archive/` | Earlier experiments, kept for the record (see section 5). |
+| `paper/` | Related Work and references (`related_work/`), supplementary material (`supplementary/`), M8 progress report (`m8_report/`). |
+| `docs/` | Decisions log (`DECISIONS.md`) and AI-use log (`AI_USE.md`). |
 
 ## 1. Installation (Windows / PowerShell, Python 3.11)
 
@@ -50,7 +52,9 @@ py -3.11 -m venv .venv
 
 Always call `.\.venv\Scripts\python.exe` explicitly (on macOS/Linux: `.venv/bin/python`).
 `requirements-lock.txt` is the exact environment of the reference machine (Python 3.11.5,
-river 0.26.1). Run every command from the repository root. Step-by-step guide: `docs/SETUP.md`.
+river 0.26.1). Run every command from the repository root. If Anaconda is also installed, run
+`conda deactivate` first so that the venv is built with the right interpreter (check with
+`.\.venv\Scripts\python.exe --version`).
 The whole test suite takes about 2–4 minutes.
 
 ## 2. Reproduce the final experiments
@@ -115,15 +119,28 @@ reproduces the evidence: `.\.venv\Scripts\python.exe -m paper.supplementary.chec
 to the final design (seeds >= 100 only, never the final seeds) is in
 `paper/supplementary/diagnostics/`.
 
-## 5. Older folders (kept for the record, not used in the paper)
+## 5. Archive (earlier experiments, kept for the record)
+
+Not used for the paper's numbers, but kept because they document how the design evolved.
 
 | Path | What it is |
 |---|---|
-| `experiments/configs/full.yaml`, `mve*.yaml`, `smoke.yaml` | Earlier designs (before 2026-12-01) and a quick smoke test. |
-| `results/runs/`, `results/mve_all/` | M8 progress-report runs and analysis (whole-stream scaling). |
-| `results/warmup_maxrules{10,20,50}/`, `results/warmup_timing/` | Separate analyses of those folders, superseded by `results/warmup/tables/maxrules.tex`. |
-| `results/prelim_kappa/` | Preliminary kappa summary of the final runs, an independent check of the analysis code. |
+| `experiments/configs/archive/` | Earlier designs (before 2026-12-01): `mve.yaml`, `mve_all.yaml` (M8 report), `full.yaml` (M6 design, never run). |
+| `results/archive/mve_all/` | Analysis of the M8 progress-report runs (whole-stream scaling); figures rebuilt by `paper/m8_report/make_figures.py`. |
+| `results/archive/warmup_maxrules{10,20,50}/`, `results/archive/warmup_timing/` | Separate analyses of those run folders, superseded by `results/warmup/tables/maxrules.tex` and `us_per_sample.tex`. |
+| `results/archive/prelim_kappa/` | Preliminary kappa summary of the final runs, an independent check of the analysis code (`paper/supplementary/diagnostics/prelim_kappa_summary.py`). |
+
+## 6. Tests
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+The suite checks, among other things, that the vendored baseline gives exactly the same
+predictions as the upstream class, that the prequential loop is strictly test-then-train, and the
+metrics against result sets with hand-computed values (`tests/fixtures/`).
 
 ## AI use
 
-The group used Claude Code; every session is logged in `docs/AI_USE.md`.
+The group used Claude Code (Anthropic) as a coding assistant; every session is logged in
+`docs/AI_USE.md`.

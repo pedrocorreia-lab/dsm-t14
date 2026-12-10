@@ -14,11 +14,17 @@ from src.utils.triggers import TRIGGER_DEFAULTS
 CONFIG_DIR = Path(__file__).resolve().parents[1] / "experiments" / "configs"
 V2_CONFIGS = ["full_v2", "full_v2_extra", "full_v2_maxrules10", "full_v2_maxrules20",
               "full_v2_maxrules50", "full_v2_timing", "full_v2_global"]
-ALL_CONFIGS = ["smoke", "mve", "mve_all", "full"] + V2_CONFIGS
+ARCHIVED_CONFIGS = ["mve", "mve_all", "full"]  # earlier designs, kept in configs/archive/
+ALL_CONFIGS = ["smoke"] + ARCHIVED_CONFIGS + V2_CONFIGS
+
+
+def _config_path(name):
+    folder = CONFIG_DIR / "archive" if name in ARCHIVED_CONFIGS else CONFIG_DIR
+    return folder / f"{name}.yaml"
 
 
 def _runs(name):
-    cfg = load_config(CONFIG_DIR / f"{name}.yaml")
+    cfg = load_config(_config_path(name))
     return cfg, expand_runs(cfg)
 
 
@@ -42,7 +48,7 @@ def test_model_params_are_accepted_by_make_model(name):
     # of that variant fail. Build each variant once with the params from the config.
     # A variant that is not implemented on this branch yet (NotImplementedError) is
     # skipped; after integration with WS-A every variant is checked.
-    cfg = load_config(CONFIG_DIR / f"{name}.yaml")
+    cfg = load_config(_config_path(name))
     for variant, params in cfg["model_params"].items():
         try:
             model = make_model(variant, 3, 2, dict(params or {}))

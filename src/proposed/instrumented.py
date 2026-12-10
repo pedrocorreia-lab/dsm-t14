@@ -131,7 +131,7 @@ class InstrumentedSafe(EvolvingNeuroFuzzyUnimSafe):
         # this model's own clock self._t. If the runner's t were on another clock (1-based,
         # or not counting warm-up samples it did not feed to the model), R1 would protect
         # the wrong rules and R2 would prune the wrong ones, with no visible error.
-        # So fail loudly (CLAUDE.md rule 8) instead of silently mixing two clocks.
+        # So fail loudly instead of silently mixing two clocks.
         if t != self._t:
             raise ValueError(
                 f"on_drift(t={t}) but the last sample learned has index {self._t} "

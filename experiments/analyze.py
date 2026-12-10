@@ -5,7 +5,7 @@
 Final design (1 Dec), with the rule-cap table:
 
     .\\.venv\\Scripts\\python.exe -m experiments.analyze --runs results/runs_warmup
-        --out results/analysis_warmup --maxrules results/runs_warmup_maxrules10
+        --out results/warmup --maxrules results/runs_warmup_maxrules10
         results/runs_warmup_maxrules20 results/runs_warmup_maxrules50
         --timing results/runs_warmup_timing
 

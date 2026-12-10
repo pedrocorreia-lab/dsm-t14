@@ -64,7 +64,7 @@ def test_reference_configuration(variant):
     assert isinstance(model, InstrumentedSafe)
     assert type(model.response) is RESPONSE_CLASS[variant]
     assert (model.max_rules, model.tau_merge, model.support_decay) == (5, 0.62, 0.99)
-    # Default response parameters (docs/TASKS.md, WS-A).
+    # Default response parameters (docs/DECISIONS.md, frozen 2026-12-01).
     defaults = {
         "R1": {"grace_period": 500},
         "R2": {"prune_window": 500, "grace_period": 500},

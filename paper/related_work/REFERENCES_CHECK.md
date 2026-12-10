@@ -42,7 +42,7 @@ All resolved on 2026-12-09:
 | `souza2021enfsuni0` | 10.1016/j.neucom.2021.04.065 | 2.1 | Uni-nullneurons from n-uninorms (AND, OR, mixed connections); neuron evolution with extended ADPA | Abstract (Semantic Scholar) | ✔ abstract |
 | `gu2018adp` | 10.1016/j.ins.2018.05.030 | 2.1 | Autonomous data partitioning (ADP/ADPA) | Abstract (Semantic Scholar) | ✔ abstract |
 | `souza2026unimneuron` | 10.1109/fuzz69877.2026.11626369 | 2.1 | Automatic connective selection; prequential evaluation | Upstream README and Crossref | ☐ Is the prequential claim in the paper itself? |
-| `unimneuron2026code` | (URL + commit) | 2.1 | Global statistics, rule creation, merge, deletion by lowest support under the cap | Our own reading of the code (CLAUDE.md §2) | ✔ |
+| `unimneuron2026code` | (URL + commit) | 2.1 | Global statistics, rule creation, merge, deletion by lowest support under the cap | Our own reading of the code (`paper/supplementary/`) | ✔ |
 | `rong2006safis` | 10.1016/j.fss.2005.12.011 | 2.2 | Adds and removes rules according to their "influence" | Abstract fragments via web search. ScienceDirect blocked. | ☐ |
 | `angelov2011etsplus` | 10.1109/TSMCB.2010.2098866 | 2.2 | Online structure simplification based on utility, plus input/feature selection | Abstract on the Lancaster eprints record. Quote: "online system structure simplification based on utility and inputs/feature selection". | ✔ abstract |
 | `pratama2014panfis` | 10.1109/TNNLS.2013.2271933 | 2.2 | Starts with an empty rule base; adds and removes rules by statistical contribution; merges similar fuzzy sets | Abstract on the Lancaster eprints record. **Text corrected:** the abstract merges fuzzy *sets*, not rules. | ✔ abstract |

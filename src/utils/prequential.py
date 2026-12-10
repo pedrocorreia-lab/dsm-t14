@@ -1,7 +1,7 @@
 """Prequential (test-then-train) runner and result writer (WS-B).
 
 ``run_prequential`` is the only place where a model meets the data. At every step t it does,
-in this exact order (CLAUDE.md section 3, rule 2; src/contracts.py):
+in this exact order (test-then-train; src/contracts.py):
 
     1. y_hat = model.predict_one(x_t)      the model has not seen (x_t, y_t) yet
     2. error = int(y_hat != y_t)           the prediction and the error are recorded
@@ -10,7 +10,7 @@ in this exact order (CLAUDE.md section 3, rule 2; src/contracts.py):
     5. if fired: model.on_drift(t)         structural response
 
 ``run_one`` runs one experiment (stream, seed, variant, trigger) and writes the folder
-``<out_root>/<run_id>/`` in the layout of CLAUDE.md section 4. A finished run is never
+``<out_root>/<run_id>/`` in the layout of src/contracts.py (see also the README). A finished run is never
 rewritten unless ``force`` is set.
 """
 
@@ -224,7 +224,7 @@ def run_one(spec: dict, model_factory: Callable | None = None) -> dict:
     run_dir = out_root / run_id
     if run_dir.exists():
         if not spec["force"]:
-            # Results are never overwritten (CLAUDE.md section 3, rule 6). But only skip
+            # Results are never overwritten. But only skip
             # if the existing run was made with the same settings: the run_id does not
             # contain n or the parameters, so e.g. the smoke run (n=1000) and the MVE run
             # (n=10000) of the same stream/seed/variant/trigger share one run_id.

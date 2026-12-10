@@ -4,8 +4,8 @@ Entry point: ``make_stream(name, seed, n, scaling) -> StreamData``.
 
 Why we do not reuse the upstream "drift" streams
 ------------------------------------------------
-The upstream script builds its drift streams so that nothing actually changes (CLAUDE.md
-section 2): Agrawal(seed=1) -> Agrawal(seed=2) keeps the same classification function, and
+The upstream script builds its drift streams so that nothing actually changes (see
+paper/supplementary/): Agrawal(seed=1) -> Agrawal(seed=2) keeps the same classification function, and
 RandomRBFDrift() keeps the default change_speed=0.0. Here the concept change is explicit.
 
 How the synthetic drift streams are built ("lockstep relabelling")
@@ -59,7 +59,7 @@ _GAUSSIAN_DEFAULTS = {
 
 # Default construction parameters of each stream. They can be overridden from the experiment
 # config through ``make_stream(..., params={...})``; unknown keys are rejected.
-# The SEA pair 0 -> 2 is the one written in docs/TASKS.md (it changes about 7.5% of the labels;
+# The SEA pair 0 -> 2 is the one fixed in the task plan (it changes about 7.5% of the labels;
 # the pair 2 -> 3 changes about 21%). Which pair to use is a group decision for M6.
 STREAM_DEFAULTS: dict[str, dict] = {
     "sea_abrupt": {"variant_a": 0, "variant_b": 2, "noise": 0.0},
@@ -166,7 +166,7 @@ def _scale(X: np.ndarray, scaling: str, warmup_n: int) -> np.ndarray:
               (the min/max of samples not seen yet), so it is kept only to be baseline-faithful.
     "warmup": from the first ``warmup_n`` rows only. Later values may fall outside [0, 1];
               they are NOT clipped, so that no information about the future is used.
-    The choice between the two is an open group decision (CLAUDE.md section 6).
+    The choice between the two was decided on 2026-12-01 (docs/DECISIONS.md).
     """
     if scaling == "global":
         ref = X

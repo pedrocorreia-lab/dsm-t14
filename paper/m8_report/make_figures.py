@@ -1,10 +1,10 @@
-"""Figures for the M8 progress report, built from the MVE runs (results/runs, mve_all.yaml).
+"""Figures for the M8 progress report, built from the MVE runs (results/runs, configs/archive/mve_all.yaml).
 
     .\\.venv\\Scripts\\python.exe -m paper.m8_report.make_figures
 
 Writes paper/m8_report/fig_accuracy.pdf and paper/m8_report/fig_structure.pdf.
-Run experiments.run_experiments with experiments/configs/mve_all.yaml and
-experiments.analyze --out results/mve_all first.
+Run experiments.run_experiments with experiments/configs/archive/mve_all.yaml and
+experiments.analyze --out results/archive/mve_all first.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ import pandas as pd  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 RUNS = REPO / "results" / "runs"
-METRICS = REPO / "results" / "mve_all" / "tables" / "metrics_per_run.csv"
+METRICS = REPO / "results" / "archive" / "mve_all" / "tables" / "metrics_per_run.csv"
 OUT = Path(__file__).resolve().parent
 
 STREAM, SEEDS, W = "sea_abrupt", [1, 2, 3, 4, 5], 500
@@ -42,7 +42,7 @@ plt.rcParams.update({
 def _run(variant: str, trigger: str, seed: int) -> tuple[pd.DataFrame, dict]:
     d = RUNS / f"{STREAM}__s{seed}__{variant}__{trigger}"
     if not (d / "per_sample.csv").is_file():
-        raise FileNotFoundError(f"missing run {d}; run mve_all.yaml first")
+        raise FileNotFoundError(f"missing run {d}; run configs/archive/mve_all.yaml first")
     return (pd.read_csv(d / "per_sample.csv"),
             json.loads((d / "summary.json").read_text(encoding="utf-8")))
 
@@ -94,7 +94,7 @@ def fig_accuracy() -> Path:
 def fig_structure() -> Path:
     """Fate of the rules created in the 500 samples after the alarm, per response."""
     if not METRICS.is_file():
-        raise FileNotFoundError(f"missing {METRICS}; run experiments.analyze --out results/mve_all")
+        raise FileNotFoundError(f"missing {METRICS}; run experiments.analyze --out results/archive/mve_all")
     m = pd.read_csv(METRICS)
     m = m[(m["stream"] == STREAM) & (m["variant"].isin(RESPONSES))]
     g = m.groupby("variant").mean(numeric_only=True).reindex(RESPONSES)
