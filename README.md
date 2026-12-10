@@ -4,6 +4,10 @@ NOVA IMS, Data Stream Mining, group capstone (Topic 14). We extend the evolving 
 classifier `EvolvingNeuroFuzzyUnimSafe` (repository `pdecampossouza/UnimNeuron-EvolvingNF`) with
 structural responses to drift alarms.
 
+**Final paper:** [`paper/final/final_paper.pdf`](paper/final/final_paper.pdf) —
+*Protect, Prune, Recalibrate or Reset? Drift-Triggered Structural Responses in a Capped Evolving
+Neuro-Fuzzy Classifier.*
+
 **Research question.** When an ADWIN detector signals concept drift, which structural response of
 the rule base gives the best post-drift recovery, at what cost in structural churn, false alarms
 and runtime, and does the answer depend on the drift type?
@@ -49,7 +53,7 @@ Group 14, Data Stream Mining, NOVA IMS (2026):
 | `results/warmup/` | **Final results**: tables (CSV, LaTeX) and figures (PDF) used in the paper. |
 | `results/global/` | Reproduction reference (whole-stream scaling, baseline only). |
 | `results/archive/` | Earlier experiments, kept for the record (see section 5). |
-| `paper/` | Related Work and references (`related_work/`), supplementary material (`supplementary/`), M8 progress report (`m8_report/`). |
+| `paper/` | Final paper (`final/final_paper.pdf`), Related Work and references (`related_work/`), supplementary material (`supplementary/`), M8 progress report (`m8_report/`). |
 | `docs/` | Decisions log (`DECISIONS.md`) and AI-use log (`AI_USE.md`). |
 
 ## 1. Installation (Windows / PowerShell, Python 3.11)
