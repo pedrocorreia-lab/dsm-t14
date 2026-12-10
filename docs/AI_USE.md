@@ -92,3 +92,6 @@ This feeds the mandatory AI-use statement.
 - 2026-12-10 · Submission cleanup (Pedro) · Claude Code removed internal team guides, drafts and tool
   settings from the repository, moved superseded configs and analyses to `archive/` folders, updated
   the references to them and the README, and ran the full test suite.
+- 2026-12-10 · Final paper check (Pedro) · Claude Code checked the final paper against the code and
+  `results/warmup*`, recomputed its numbers from the per-run CSVs, and corrected the .tex (false-alarm
+  definition, drift points 3333/6666, Table I streams, R4 seed count, Fig. 3 caption, final figures).

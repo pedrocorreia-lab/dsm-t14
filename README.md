@@ -23,6 +23,16 @@ number of firings as ADWIN on that stream and seed, at random positions), `none`
 Protocol, design and metric definitions: `docs/DECISIONS.md` (frozen on 2026-12-01, before the
 final runs). Interfaces between the code modules: `src/contracts.py`.
 
+## Authors
+
+Group 14, Data Stream Mining, NOVA IMS (2026):
+
+- Ana Gil
+- Beatriz Pereira
+- João Guerra
+- Pedro Correia
+- Verónica Vitorino
+
 ## Repository layout
 
 | Path | Content |
