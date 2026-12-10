@@ -1,4 +1,4 @@
-"""Fake experiment results with KNOWN answers, in the exact layout of CLAUDE.md section 4.
+"""Fake experiment results with KNOWN answers, in the exact layout of src/contracts.py.
 
 Why this exists
 ---------------
@@ -29,7 +29,7 @@ Usage
 
     python -m tests.fixtures.make_fake_runs --out some/empty/folder     # to look at the files
 
-It never writes into an existing run folder (CLAUDE.md rule 6): it raises FileExistsError.
+It never writes into an existing run folder (results are never overwritten): it raises FileExistsError.
 """
 
 from __future__ import annotations

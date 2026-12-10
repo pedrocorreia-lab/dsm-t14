@@ -1,6 +1,6 @@
 # Minimum viable experiment: one abrupt drift, five seeds, baseline vs R0 vs R1.
 #
-#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/mve.yaml
+#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/archive/mve.yaml
 
 name: mve
 scaling: global          # kept global on purpose: reproduces the M8 report (main setting is warmup, docs/DECISIONS.md 2026-12-01)
@@ -19,7 +19,7 @@ stream_params: {}
 trigger_params:
   adwin: {delta: 0.002}
 
-# Key names as accepted by WS-A's make_model; values are the defaults of docs/TASKS.md.
+# Key names as accepted by WS-A's make_model; values are the a-priori defaults (docs/DECISIONS.md).
 model_params:
   baseline: {}
   R0: {}

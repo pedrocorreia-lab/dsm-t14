@@ -1,4 +1,4 @@
-"""Metrics computed from finished runs (WS-C). Reads results/runs/<run_id>/ (CLAUDE.md section 4).
+"""Metrics computed from finished runs (WS-C). Reads results/<folder>/<run_id>/ (layout in src/contracts.py and the README).
 
 Conventions used everywhere in this module
 ------------------------------------------
@@ -81,7 +81,7 @@ REMOVAL_EVENTS = ["remove_cap", "merge", "prune", "reset_remove"]
 # Removals that can only be produced by on_drift(a), i.e. after the alarm of step a.
 RESPONSE_REMOVALS = ["prune", "reset_remove"]
 
-# Defaults (TASKS.md gives W = 500; the others are recorded in docs/DECISIONS.md at M6).
+# Defaults (recorded in docs/DECISIONS.md).
 W_DEFAULT = 500
 H_DEFAULT = 2000
 HC_DEFAULT = 500

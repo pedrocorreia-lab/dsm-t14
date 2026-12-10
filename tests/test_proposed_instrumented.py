@@ -116,7 +116,7 @@ def test_r0_equals_baseline_step_by_step(stream_name):
     assert counts["create"] > 5
     assert counts["remove_cap"] > 0          # the cap was actually hit
     assert counts["drift_response"] == N_SAMPLES // 500
-    # With max_rules=5 the baseline cannot merge (CLAUDE.md section 2 / module docstring).
+    # With max_rules=5 the baseline cannot merge (see the module docstring).
     assert counts["merge"] == 0
 
 

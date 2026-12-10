@@ -26,7 +26,7 @@ trigger_params:
   oracle: {delay: 0}
 
 # Passed as-is to make_model(variant, ..., params). Key names as accepted by WS-A's
-# make_model (src/proposed/factory.py); values are the defaults of docs/TASKS.md.
+# make_model (src/proposed/factory.py); values are the a-priori defaults (docs/DECISIONS.md).
 model_params:
   baseline: {}
   R0: {}

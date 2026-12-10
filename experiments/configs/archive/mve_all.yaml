@@ -1,7 +1,7 @@
 # MVE with every response: the same runs as mve.yaml (sea_abrupt, seeds 1-5, n = 10 000)
 # plus R2, R3 and R4. Added for the M8 progress report (27 Nov 2026). mve.yaml is unchanged.
 #
-#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/mve_all.yaml
+#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/archive/mve_all.yaml
 #
 # It can write to the same folder as mve.yaml (results/runs): the baseline, R0 and R1 runs
 # have exactly the same settings, so they are skipped and only R2-R4 are computed.
@@ -23,7 +23,7 @@ stream_params: {}
 trigger_params:
   adwin: {delta: 0.002}
 
-# Key names as accepted by WS-A's make_model; values are the defaults of docs/TASKS.md
+# Key names as accepted by WS-A's make_model; values are the a-priori defaults (docs/DECISIONS.md)
 # (not yet frozen by the group, see docs/DECISIONS.md).
 model_params:
   baseline: {}

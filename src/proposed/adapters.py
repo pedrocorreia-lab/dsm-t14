@@ -7,7 +7,7 @@ import numpy as np
 from src.baseline.ENF_UnimNeuron_Safe import EvolvingNeuroFuzzyUnimSafe
 
 # Hyperparameters used by the upstream exp_sota_comparison.py for the Safe model.
-# Everything else stays at the class defaults (CLAUDE.md section 2).
+# Everything else stays at the class defaults (docs/DECISIONS.md, 2026-11-12).
 BASELINE_DEFAULTS = {"max_rules": 5, "tau_merge": 0.62}
 
 

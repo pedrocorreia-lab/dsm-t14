@@ -2,7 +2,7 @@
 # Run it on the reference machine only (runtimes must be comparable), e.g. with --jobs 1
 # when us_per_sample matters. Check the size first with --dry-run.
 #
-#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/full.yaml --dry-run
+#   .\.venv\Scripts\python.exe -m experiments.run_experiments --config experiments/configs/archive/full.yaml --dry-run
 #
 # Seeds: 1-10 are the FINAL seeds. Hyperparameters are tuned only on seeds >= 100
 # (copy this file, change "seeds" and "name"); never on the seeds below.
@@ -47,7 +47,7 @@ trigger_params:
   adwin: {delta: 0.002}
   oracle: {delay: 0}
 
-# Key names as accepted by WS-A's make_model; values are the defaults of docs/TASKS.md.
+# Key names as accepted by WS-A's make_model; values are the a-priori defaults (docs/DECISIONS.md).
 # Values are frozen at M6 (docs/DECISIONS.md).
 model_params:
   baseline: {}
