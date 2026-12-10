@@ -1,4 +1,4 @@
-AI use log
+# AI use log
 Claude Code was used as a coding and checking assistant. All design decisions, definitions and final choices were made by the group.
 
 2026-11-12 · Setup · Claude Code helped set up the repository structure and the baseline wrapper.
