@@ -1,7 +1,8 @@
 """Contracts between the three workstreams (WS-A model, WS-B runner, WS-C analysis).
 
-This file is the authoritative copy of CLAUDE.md section 4. Do NOT change it on your own:
-a change needs group agreement and one dedicated commit (CLAUDE.md section 3, rule 3).
+This file is the authoritative statement of the interfaces between the modules (the results
+layout is described in the README). Do NOT change it on your own: a change needs group
+agreement and one dedicated commit.
 
 Test-then-train (prequential) order
 -----------------------------------
