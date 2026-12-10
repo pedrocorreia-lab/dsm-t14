@@ -53,7 +53,7 @@ Group 14, Data Stream Mining, NOVA IMS (2026):
 | `results/warmup/` | **Final results**: tables (CSV, LaTeX) and figures (PDF) used in the paper. |
 | `results/global/` | Reproduction reference (whole-stream scaling, baseline only). |
 | `results/archive/` | Earlier experiments, kept for the record (see section 5). |
-| `paper/` | Final paper (`final/final_paper.pdf`), Related Work and references (`related_work/`), supplementary material (`supplementary/`), M8 progress report (`m8_report/`). |
+| `paper/` | Final paper (`final/`: PDF, LaTeX source and its three figures, copied from `results/warmup/figures/`; build with `pdflatex final_paper.tex`), Related Work and references (`related_work/`), supplementary material (`supplementary/`), M8 progress report (`m8_report/`). |
 | `docs/` | Decisions log (`DECISIONS.md`) and AI-use log (`AI_USE.md`). |
 
 ## 1. Installation (Windows / PowerShell, Python 3.11)
