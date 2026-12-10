@@ -95,3 +95,8 @@ This feeds the mandatory AI-use statement.
 - 2026-12-10 · Final paper check (Pedro) · Claude Code checked the final paper against the code and
   `results/warmup*`, recomputed its numbers from the per-run CSVs, and corrected the .tex (false-alarm
   definition, drift points 3333/6666, Table I streams, R4 seed count, Fig. 3 caption, final figures).
+- 2026-12-10 · Final paper (Pedro, after a review by the group) · Claude Code moved the paper to the
+  official IEEEtran template, recomputed from `results/warmup/tables/drift_metrics.csv` the per-drift
+  values on Shift-recurring, applied the agreed text corrections (recurring drift read per drift, oracle
+  runs identical only before the first drift, R1 robustness limited to ADWIN/oracle, Elec2 no-change
+  baseline, Table V header), rebuilt the PDF and added the M5 proposal without student numbers.
